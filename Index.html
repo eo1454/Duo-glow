@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DuoGlow — Shared Wellness & Accountability</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            serif: ['"Playfair Display"', 'serif'],
+          },
+          colors: {
+            blush: {
+              50: '#fff8fa',
+              100: '#fff0f5',
+              200: '#ffedeb',
+              300: '#ffc2d9',
+              400: '#ff94bd',
+              500: '#f45b93',
+              600: '#e13675',
+              700: '#be235b',
+            },
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-blush-50 text-slate-800 font-sans min-h-screen pb-20">
+
+  <div id="sync-overlay" class="fixed inset-0 bg-blush-50 z-50 flex flex-col items-center justify-center transition-opacity duration-300">
+    <div class="w-10 h-10 border-4 border-blush-200 border-t-blush-500 rounded-full animate-spin mb-3"></div>
+    <p id="sync-status-text" class="text-sm font-medium text-slate-600">Syncing DuoGlow...</p>
+  </div>
+
+  <header class="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-blush-200 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="font-serif text-xl font-bold text-blush-700">DuoGlow</h1>
+        <p class="text-xs text-slate-500">Shared Accountability Tracker</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="connection-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-blush-100 text-blush-700 font-medium">Connecting...</span>
+        <select id="active-user" class="text-xs bg-blush-100 border border-blush-300 rounded-lg px-2.5 py-1.5 font-semibold text-blush-700 focus:outline-none">
+          <option value="Elba">Elba</option>
+          <option value="Jenny">Jenny</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-5 space-y-5">
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-blush-200">
+      <h2 class="font-serif text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4 text-blush-500"></i> Daily Check-In
+      </h2>
+      <form id="checkin-form" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Water (oz)</label>
+            <input type="number" id="water-input" placeholder="64" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-500 mb-1">Weight (lbs)</label>
+            <input type="number" step="0.1" id="weight-input" placeholder="145.0" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Workout / Wellness Note</label>
+          <input type="text" id="note-input" placeholder="30 min walk + Pilates" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
+        </div>
+        <button type="submit" class="w-full bg-blush-500 hover:bg-blush-600 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-sm">
+          Log Check-In
+        </button>
+      </form>
+    </section>
+
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-blush-200">
+      <h2 class="font-serif text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
+        <i data-lucide="trending-up" class="w-4 h-4 text-blush-500"></i> Progress Trend
+      </h2>
+      <div class="h-44">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl p-4 shadow-sm border border-blush-200">
+      <h2 class="font-serif text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
+        <i data-lucide="heart" class="w-4 h-4 text-blush-500"></i> Shared Activity Feed
+      </h2>
+      <div id="feed-list" class="space-y-2.5 text-sm">
+        <p class="text-slate-400 text-xs text-center py-4">Loading feed...</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+    import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCrJb5vY2oXaLo5gQJm-jm63RsaMs6m4Vk",
+      authDomain: "duo-glow.firebaseapp.com",
+      projectId: "duo-glow",
+      storageBucket: "duo-glow.firebasestorage.app",
+      messagingSenderId: "966962695742",
+      appId: "1:966962695742:web:e54d8b0ecf27c7e1188b6f",
+      measurementId: "G-H312J75TTK"
+    };
+
+    const overlay = document.getElementById('sync-overlay');
+    const badge = document.getElementById('connection-badge');
+    const feedList = document.getElementById('feed-list');
+    let db = null;
+    let chartInstance = null;
+
+    function hideOverlay() {
+      overlay.classList.add('opacity-0');
+      setTimeout(() => overlay.style.display = 'none', 300);
+    }
+
+    function renderEntries(entries) {
+      if (!entries.length) {
+        feedList.innerHTML = '<p class="text-slate-400 text-xs text-center py-4">No check-ins yet. Log your first update above!</p>';
+      } else {
+        feedList.innerHTML = entries.map(item => `
+          <div class="p-3 rounded-xl bg-blush-50 border border-blush-200 flex justify-between items-start">
+            <div>
+              <span class="text-xs font-bold text-blush-700">${item.user}</span>
+              <p class="text-slate-700 mt-0.5">${item.note}</p>
+              <p class="text-[11px] text-slate-400 mt-1">💧 ${item.water} oz • ⚖️ ${item.weight} lbs</p>
+            </div>
+            <span class="text-[10px] text-slate-400">${item.dateStr || 'Just now'}</span>
+          </div>
+        `).join('');
+      }
+      updateChart(entries);
+    }
+
+    function updateChart(entries) {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      const recent = [...entries].reverse().slice(-7);
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: recent.map(e => e.user),
+          datasets: [{
+            label: 'Weight (lbs)',
+            data: recent.map(e => Number(e.weight)),
+            borderColor: '#f45b93',
+            backgroundColor: 'rgba(244, 91, 147, 0.15)',
+            tension: 0.35,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    async function initApp() {
+      lucide.createIcons();
+      try {
+        const app = initializeApp(firebaseConfig);
+        const analytics = getAnalytics(app);
+        db = getFirestore(app);
+        
+        badge.textContent = "Cloud Connected";
+        badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium";
+
+        const q = query(collection(db, "duoglow_logs"), orderBy("createdAt", "desc"));
+        onSnapshot(q, (snapshot) => {
+          const items = snapshot.docs.map(doc => doc.data());
+          renderEntries(items);
+          hideOverlay();
+        }, (err) => {
+          console.error("Database error:", err);
+          fallbackToLocal();
+        });
+      } catch (err) {
+        console.error("Initialization failed:", err);
+        fallbackToLocal();
+      }
+    }
+
+    function fallbackToLocal() {
+      badge.textContent = "Offline Mode";
+      badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-medium";
+      const saved = JSON.parse(localStorage.getItem('duoglow_entries') || '[]');
+      renderEntries(saved);
+      hideOverlay();
+    }
+
+    document.getElementById('checkin-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const entry = {
+        user: document.getElementById('active-user').value,
+        water: document.getElementById('water-input').value,
+        weight: document.getElementById('weight-input').value,
+        note: document.getElementById('note-input').value,
+        dateStr: new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })
+      };
+
+      if (db) {
+        try {
+          await addDoc(collection(db, "duoglow_logs"), { ...entry, createdAt: serverTimestamp() });
+        } catch (err) {
+          console.error("Send error", err);
+          saveLocalFallback(entry);
+        }
+      } else {
+        saveLocalFallback(entry);
+      }
+      e.target.reset();
+    });
+
+    function saveLocalFallback(entry) {
+      const saved = JSON.parse(localStorage.getItem('duoglow_entries') || '[]');
+      saved.unshift(entry);
+      localStorage.setItem('duoglow_entries', JSON.stringify(saved));
+      renderEntries(saved);
+    }
+
+    setTimeout(hideOverlay, 5000);
+    initApp();
+  </script>
+</body>
+</html>
