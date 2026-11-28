@@ -1,18 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>DuoGlow — Shared Wellness & Accountability</title>
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Playfair Display & Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: {
@@ -20,95 +23,538 @@
             serif: ['"Playfair Display"', 'serif'],
           },
           colors: {
-            blush: {
-              50: '#fff8fa',
-              100: '#fff0f5',
-              200: '#ffedeb',
-              300: '#ffc2d9',
-              400: '#ff94bd',
-              500: '#f45b93',
-              600: '#e13675',
-              700: '#be235b',
+            obsidian: {
+              950: '#070909',
+              900: '#0d1212',
+              850: '#111718',
+              800: '#151d1e',
+              700: '#1f2b2d',
             },
+            pinkglow: {
+              200: '#ffd1e8',
+              300: '#ff99cc',
+              400: '#ff66b3',
+              500: '#f45b93',
+              600: '#d93877',
+              border: '#3b1e36',
+            },
+            mintglow: {
+              200: '#bbf7d0',
+              300: '#6ee7b7',
+              400: '#34d399',
+              500: '#10b981',
+              600: '#059669',
+              border: '#193d33',
+            }
+          },
+          boxShadow: {
+            'duo-glow': '0 0 24px -4px rgba(255, 102, 179, 0.25), 0 0 18px -6px rgba(52, 211, 153, 0.22)',
+            'pink-soft': '0 6px 24px -6px rgba(244, 91, 147, 0.20)',
+            'mint-soft': '0 6px 24px -6px rgba(52, 211, 153, 0.18)',
           }
         }
       }
     }
   </script>
 </head>
-<body class="bg-blush-50 text-slate-800 font-sans min-h-screen pb-20">
+<body class="bg-obsidian-950 text-pink-50 font-sans min-h-screen pb-28 selection:bg-mintglow-400 selection:text-obsidian-950">
 
-  <div id="sync-overlay" class="fixed inset-0 bg-blush-50 z-50 flex flex-col items-center justify-center transition-opacity duration-300">
-    <div class="w-10 h-10 border-4 border-blush-200 border-t-blush-500 rounded-full animate-spin mb-3"></div>
-    <p id="sync-status-text" class="text-sm font-medium text-slate-600">Syncing DuoGlow...</p>
+  <!-- Initial Sync Overlay -->
+  <div id="sync-overlay" class="fixed inset-0 bg-obsidian-950 z-50 flex flex-col items-center justify-center transition-opacity duration-300">
+    <div class="relative w-14 h-14 flex items-center justify-center mb-3">
+      <div class="absolute inset-0 rounded-full border-4 border-mintglow-border border-t-pinkglow-400 border-r-mintglow-400 animate-spin"></div>
+      <!-- Cute Mini Heart + Leaf SVG -->
+      <svg class="w-6 h-6 text-pinkglow-400 animate-pulse" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+    </div>
+    <p id="sync-status-text" class="text-sm font-medium text-transparent bg-clip-text bg-gradient-to-r from-pinkglow-300 to-mintglow-300 tracking-wide">
+      Syncing DuoGlow ✨🌿
+    </p>
   </div>
 
-  <header class="bg-white/80 backdrop-blur-md sticky top-0 z-30 border-b border-blush-200 px-4 py-3">
-    <div class="max-w-lg mx-auto flex items-center justify-between">
-      <div>
-        <h1 class="font-serif text-xl font-bold text-blush-700">DuoGlow</h1>
-        <p class="text-xs text-slate-500">Shared Accountability Tracker</p>
+  <!-- Full-Screen Photo Lightbox Modal -->
+  <div id="photo-modal" class="fixed inset-0 bg-obsidian-950/90 backdrop-blur-md z-50 hidden items-center justify-center p-4" onclick="closePhotoModal()">
+    <div class="relative max-w-md w-full bg-obsidian-800 rounded-3xl p-3.5 shadow-duo-glow border border-mintglow-400/40" onclick="event.stopPropagation()">
+      <button type="button" onclick="closePhotoModal()" aria-label="Close photo" class="absolute -top-3.5 -right-3.5 w-9 h-9 rounded-full bg-gradient-to-tr from-pinkglow-500 to-mintglow-400 text-obsidian-950 font-bold flex items-center justify-center shadow-duo-glow hover:scale-105 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+          <path d="M18 6L6 18M6 6l12 12"/>
+        </svg>
+      </button>
+      <img id="modal-image" src="" alt="Full view" class="w-full max-h-[70vh] object-contain rounded-2xl bg-obsidian-950">
+      <p id="modal-caption" class="text-center text-xs font-semibold text-mintglow-300 mt-3 pb-1"></p>
+    </div>
+  </div>
+
+  <!-- Cute Toast Notification Banner -->
+  <div id="toast-banner" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 hidden bg-obsidian-800 border border-mintglow-400/60 text-pink-50 text-xs font-semibold px-4 py-2.5 rounded-full shadow-duo-glow items-center gap-2 whitespace-nowrap">
+    <span class="text-mintglow-400">🌿💖</span>
+    <span id="toast-message">Check-in logged!</span>
+  </div>
+
+  <!-- Sticky Top Header -->
+  <header class="bg-obsidian-900/90 backdrop-blur-lg sticky top-0 z-30 border-b border-mintglow-border px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <!-- Cute Sparkling Heart & Sprout Emblem -->
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-pinkglow-500 via-pinkglow-400 to-mintglow-400 flex items-center justify-center shadow-duo-glow shrink-0">
+          <svg class="w-6 h-6 text-obsidian-950" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 20.5c-.3 0-.6-.1-.8-.3C6.1 15.7 3 12.8 3 9.1 3 6.3 5.2 4.2 7.9 4.2c1.6 0 3.1.8 4.1 2 1-1.2 2.5-2 4.1-2 2.7 0 4.9 2.1 4.9 4.9 0 3.7-3.1 6.6-8.2 11.1-.2.2-.5.3-.8.3z"/>
+            <path d="M19.5 2.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4z" fill="#fff"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pinkglow-300 via-pink-200 to-mintglow-300 leading-tight">
+            DuoGlow
+          </h1>
+          <p class="text-[11px] text-mintglow-300/80">Shared Wellness & Glow Tracker</p>
+        </div>
       </div>
-      <div>
-        <span id="connection-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-blush-100 text-blush-700 font-medium">Connecting...</span>
+
+      <div class="flex items-center gap-1.5">
+        <!-- Cute Streak Pill -->
+        <span class="text-[11px] px-2.5 py-1 rounded-full bg-pinkglow-500/15 text-pinkglow-300 border border-pinkglow-400/40 font-semibold flex items-center gap-1 shadow-pink-soft">
+          <span>🔥</span>
+          <span id="streak-count">0</span>d
+        </span>
+        <!-- Cloud Sync Status Pill -->
+        <span id="connection-badge" class="text-[11px] px-2.5 py-1 rounded-full bg-mintglow-500/15 text-mintglow-300 border border-mintglow-400/40 font-medium">
+          Connecting...
+        </span>
       </div>
     </div>
   </header>
 
-  <main class="max-w-lg mx-auto px-4 pt-5 space-y-5">
-    <section class="bg-white rounded-2xl p-4 shadow-sm border border-blush-200">
-      <h2 class="font-serif text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
-        <i data-lucide="sparkles" class="w-4 h-4 text-blush-500"></i> Daily Check-In
-      </h2>
-      <form id="checkin-form" class="space-y-3">
-        <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Your Name</label>
-          <input type="text" id="active-user" placeholder="Enter your name" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
+  <!-- Main Content Area (4 Switchable Pages) -->
+  <main class="max-w-lg mx-auto px-4 pt-5">
+
+    <!-- PAGE 1: CHECK-IN -->
+    <div id="page-checkin" class="app-page space-y-4">
+      <section class="bg-obsidian-800 rounded-3xl p-4 sm:p-5 shadow-duo-glow border border-mintglow-border">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-serif text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-gradient-to-tr from-pinkglow-500/25 to-mintglow-500/25 border border-pinkglow-400/40 flex items-center justify-center text-mintglow-300">
+              <!-- Cute Sparkle Star SVG -->
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+              </svg>
+            </span>
+            <span>Daily Check-In</span>
+          </h2>
+          <span id="today-label" class="text-[11px] font-semibold text-mintglow-300 bg-obsidian-900 px-3 py-1 rounded-full border border-mintglow-border"></span>
         </div>
-        <div class="grid grid-cols-2 gap-3">
+
+        <form id="checkin-form" class="space-y-4">
+          <!-- Custom Name Input -->
           <div>
-            <label class="block text-xs font-medium text-slate-500 mb-1">Water (oz)</label>
-            <input type="number" id="water-input" placeholder="64" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
+            <label for="active-user" class="block text-xs font-medium text-pinkglow-300 mb-1.5 flex items-center gap-1.5">
+              <span>🎀</span> Your Name
+            </label>
+            <input type="text" id="active-user" placeholder="Type your name..." required
+              class="w-full rounded-2xl border border-pinkglow-border bg-obsidian-900/90 px-3.5 py-2.5 text-sm text-white placeholder-pinkglow-300/35 focus:outline-none focus:border-pinkglow-400 focus:ring-2 focus:ring-pinkglow-400/20 transition">
+          </div>
+
+          <!-- Mood of the Day (Emoji-Only Picker) -->
+          <div class="rounded-2xl bg-obsidian-900/80 border border-pinkglow-border p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-pinkglow-300 flex items-center gap-1.5">
+                <span>💖</span>
+                <span>Mood of the Day</span>
+              </label>
+              <span id="selected-mood-preview" class="text-base leading-none px-2.5 py-1 rounded-full bg-pinkglow-500/15 border border-pinkglow-400/40">🥰</span>
+            </div>
+            <div id="emoji-mood-grid" class="grid grid-cols-8 gap-1.5">
+              <button type="button" data-emoji="🥰" aria-label="Loved" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border-2 border-pinkglow-400 shadow-pink-soft scale-105 text-lg flex items-center justify-center transition">🥰</button>
+              <button type="button" data-emoji="✨" aria-label="Sparkly" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">✨</button>
+              <button type="button" data-emoji="😊" aria-label="Happy" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">😊</button>
+              <button type="button" data-emoji="🌿" aria-label="Calm" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">🌿</button>
+              <button type="button" data-emoji="💪" aria-label="Strong" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">💪</button>
+              <button type="button" data-emoji="🔥" aria-label="Fired up" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">🔥</button>
+              <button type="button" data-emoji="😴" aria-label="Sleepy" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">😴</button>
+              <button type="button" data-emoji="🥺" aria-label="Soft" class="emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition">🥺</button>
+            </div>
+            <input type="hidden" id="selected-mood-emoji" value="🥰">
+          </div>
+
+          <!-- Water & Weight -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="water-input" class="block text-xs font-medium text-mintglow-300 mb-1.5 flex items-center gap-1.5">
+                <span>💧</span> Water (oz)
+              </label>
+              <input type="number" id="water-input" placeholder="64" required
+                class="w-full rounded-2xl border border-mintglow-border bg-obsidian-900/90 px-3.5 py-2.5 text-sm text-white placeholder-mintglow-300/35 focus:outline-none focus:border-mintglow-400 focus:ring-2 focus:ring-mintglow-400/20 transition">
+            </div>
+            <div>
+              <label for="weight-input" class="block text-xs font-medium text-pinkglow-300 mb-1.5 flex items-center gap-1.5">
+                <span>🌸</span> Weight (lbs)
+              </label>
+              <input type="number" step="0.1" id="weight-input" placeholder="145.0" required
+                class="w-full rounded-2xl border border-pinkglow-border bg-obsidian-900/90 px-3.5 py-2.5 text-sm text-white placeholder-pinkglow-300/35 focus:outline-none focus:border-pinkglow-400 focus:ring-2 focus:ring-pinkglow-400/20 transition">
+            </div>
+          </div>
+
+          <!-- Daily Step Count Tracker -->
+          <div class="rounded-2xl bg-obsidian-900/80 border border-pinkglow-border p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label for="steps-input" class="text-xs font-bold text-pinkglow-300 flex items-center gap-1.5">
+                <!-- Cute Sneaker / Footprint SVG -->
+                <svg class="w-4 h-4 text-pinkglow-400" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"/>
+                </svg>
+                <span>Daily Step Count</span>
+              </label>
+              <span id="step-goal-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-pinkglow-500/15 text-pinkglow-300 border border-pinkglow-400/40">
+                0 / 10,000 (0%)
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <input type="number" min="0" id="steps-input" placeholder="8500" required
+                class="w-full rounded-xl border border-pinkglow-border bg-obsidian-800 px-3 py-2 text-sm text-white placeholder-pinkglow-300/35 focus:outline-none focus:border-pinkglow-400 transition">
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-add-steps="1000" class="quick-step-btn px-2 py-2 rounded-xl bg-obsidian-800 hover:bg-pinkglow-500/20 border border-pinkglow-border text-pinkglow-300 text-[11px] font-bold transition">+1k</button>
+                <button type="button" data-add-steps="2500" class="quick-step-btn px-2 py-2 rounded-xl bg-obsidian-800 hover:bg-pinkglow-500/20 border border-pinkglow-border text-pinkglow-300 text-[11px] font-bold transition">+2.5k</button>
+                <button type="button" data-add-steps="5000" class="quick-step-btn px-2 py-2 rounded-xl bg-obsidian-800 hover:bg-mintglow-500/20 border border-mintglow-border text-mintglow-300 text-[11px] font-bold transition">+5k</button>
+              </div>
+            </div>
+
+            <!-- Cute Gradient Progress Bar -->
+            <div class="w-full h-2 rounded-full bg-obsidian-950 overflow-hidden border border-pinkglow-border/60">
+              <div id="step-progress-bar" class="h-full w-0 bg-gradient-to-r from-pinkglow-400 to-mintglow-400 rounded-full transition-all duration-300"></div>
+            </div>
+          </div>
+
+          <!-- Calories Per Meal Tracker -->
+          <div class="rounded-2xl bg-obsidian-900/80 border border-mintglow-border p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-mintglow-300 flex items-center gap-1.5">
+                <!-- Cute Apple / Matcha Leaf SVG -->
+                <svg class="w-4 h-4 text-mintglow-400" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66l.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8Z"/>
+                </svg>
+                <span>Calories per Meal</span>
+              </label>
+              <span class="text-xs font-bold px-3 py-1 rounded-full bg-gradient-to-r from-mintglow-500/20 to-pinkglow-500/20 text-mintglow-300 border border-mintglow-400/40">
+                Total: <span id="live-total-calories" class="text-white">0</span> kcal
+              </span>
+            </div>
+
+            <!-- Meal Rows Container -->
+            <div id="meal-rows-container" class="space-y-2"></div>
+
+            <!-- Add Meal Row Button -->
+            <button type="button" id="add-meal-btn"
+              class="w-full py-2 px-3 rounded-xl border border-dashed border-mintglow-400/50 bg-mintglow-500/10 hover:bg-mintglow-500/20 text-mintglow-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <span>+ Add Meal or Snack</span>
+            </button>
+          </div>
+
+          <!-- Workout / Wellness Note -->
+          <div>
+            <label for="note-input" class="block text-xs font-medium text-pinkglow-300 mb-1.5 flex items-center gap-1.5">
+              <span>✨</span> Workout / Wellness Note
+            </label>
+            <input type="text" id="note-input" placeholder="30 min Pilates + iced matcha..." required
+              class="w-full rounded-2xl border border-pinkglow-border bg-obsidian-900/90 px-3.5 py-2.5 text-sm text-white placeholder-pinkglow-300/35 focus:outline-none focus:border-pinkglow-400 focus:ring-2 focus:ring-pinkglow-400/20 transition">
+          </div>
+
+          <!-- Side-by-Side Workout Photo & Dinner/Food Photo Uploaders -->
+          <div class="grid grid-cols-2 gap-3 pt-0.5">
+            <!-- Workout Photo Upload -->
+            <div>
+              <label class="block text-xs font-medium text-pinkglow-300 mb-1.5">Workout Photo</label>
+              <label for="workout-photo-input" class="relative flex flex-col items-center justify-center h-28 rounded-2xl border-2 border-dashed border-pinkglow-border bg-obsidian-900/70 hover:bg-obsidian-900 hover:border-pinkglow-400 cursor-pointer overflow-hidden transition group">
+                <img id="workout-preview" src="" alt="Workout preview" class="hidden absolute inset-0 w-full h-full object-cover">
+                <div id="workout-placeholder" class="flex flex-col items-center text-center p-2">
+                  <div class="w-9 h-9 rounded-full bg-pinkglow-500/20 border border-pinkglow-400/40 flex items-center justify-center text-pinkglow-400 mb-1.5 group-hover:scale-110 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                      <circle cx="12" cy="13" r="4"/>
+                    </svg>
+                  </div>
+                  <span class="text-[11px] font-semibold text-pinkglow-300">Add Workout Pic</span>
+                </div>
+                <button type="button" id="clear-workout-photo" aria-label="Remove workout photo" class="hidden absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-obsidian-950/90 border border-pinkglow-400/60 text-pinkglow-300 items-center justify-center text-xs hover:bg-pinkglow-500 hover:text-obsidian-950 transition">
+                  ✕
+                </button>
+              </label>
+              <input type="file" id="workout-photo-input" accept="image/*" class="hidden">
+            </div>
+
+            <!-- Dinner / Food Photo Upload -->
+            <div>
+              <label class="block text-xs font-medium text-mintglow-300 mb-1.5">Dinner / Food Photo</label>
+              <label for="food-photo-input" class="relative flex flex-col items-center justify-center h-28 rounded-2xl border-2 border-dashed border-mintglow-border bg-obsidian-900/70 hover:bg-obsidian-900 hover:border-mintglow-400 cursor-pointer overflow-hidden transition group">
+                <img id="food-preview" src="" alt="Food preview" class="hidden absolute inset-0 w-full h-full object-cover">
+                <div id="food-placeholder" class="flex flex-col items-center text-center p-2">
+                  <div class="w-9 h-9 rounded-full bg-mintglow-500/20 border border-mintglow-400/40 flex items-center justify-center text-mintglow-400 mb-1.5 group-hover:scale-110 transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/>
+                      <path d="M7 2v20"/>
+                      <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>
+                    </svg>
+                  </div>
+                  <span class="text-[11px] font-semibold text-mintglow-300">Add Food Pic</span>
+                </div>
+                <button type="button" id="clear-food-photo" aria-label="Remove food photo" class="hidden absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-obsidian-950/90 border border-mintglow-400/60 text-mintglow-300 items-center justify-center text-xs hover:bg-mintglow-500 hover:text-obsidian-950 transition">
+                  ✕
+                </button>
+              </label>
+              <input type="file" id="food-photo-input" accept="image/*" class="hidden">
+            </div>
+          </div>
+
+          <button type="submit" id="submit-btn" class="w-full bg-gradient-to-r from-pinkglow-500 via-pinkglow-400 to-mintglow-400 hover:brightness-110 active:scale-[0.99] text-obsidian-950 font-bold py-3 rounded-full text-sm transition shadow-duo-glow flex items-center justify-center gap-2 mt-1">
+            <span>💖🌿</span>
+            <span>Log Check-In</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- Cute Shortcut Pill Card to Feed -->
+      <div class="bg-obsidian-800 rounded-3xl p-3.5 shadow-mint-soft border border-mintglow-border flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-full bg-mintglow-500/20 border border-mintglow-400/40 text-mintglow-300 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+            </svg>
           </div>
           <div>
-            <label class="block text-xs font-medium text-slate-500 mb-1">Weight (lbs)</label>
-            <input type="number" step="0.1" id="weight-input" placeholder="145.0" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
+            <p class="text-xs font-bold text-white">Shared Activity Feed</p>
+            <p id="feed-preview-count" class="text-[11px] text-mintglow-300/80">See partner meals, calories & pics</p>
           </div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-500 mb-1">Workout / Wellness Note</label>
-          <input type="text" id="note-input" placeholder="30 min walk + Pilates" required class="w-full rounded-xl border border-blush-200 px-3 py-2 text-sm focus:outline-none focus:border-blush-500">
-        </div>
-        <button type="submit" class="w-full bg-blush-500 hover:bg-blush-600 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow-sm">
-          Log Check-In
+        <button type="button" onclick="switchPage('feed')" class="text-xs font-bold text-obsidian-950 bg-gradient-to-r from-pinkglow-300 to-mintglow-300 hover:brightness-110 px-3.5 py-1.5 rounded-full transition shadow-pink-soft">
+          Open Feed →
         </button>
-      </form>
-    </section>
-
-    <section class="bg-white rounded-2xl p-4 shadow-sm border border-blush-200">
-      <h2 class="font-serif text-lg font-semibold text-slate-800 mb-2 flex items-center gap-2">
-        <i data-lucide="trending-up" class="w-4 h-4 text-blush-500"></i> Progress Trend
-      </h2>
-      <div class="h-44">
-        <canvas id="trendChart"></canvas>
       </div>
-    </section>
+    </div>
 
-    <section class="bg-white rounded-2xl p-4 shadow-sm border border-blush-200">
-      <h2 class="font-serif text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
-        <i data-lucide="heart" class="w-4 h-4 text-blush-500"></i> Shared Activity Feed
-      </h2>
-      <div id="feed-list" class="space-y-2.5 text-sm">
-        <p class="text-slate-400 text-xs text-center py-4">Loading feed...</p>
-      </div>
-    </section>
+      <!-- Latest Weight, Calories & Mood Highlight Banner -->
+      <section class="bg-obsidian-800 rounded-3xl px-4 py-3.5 border border-mintglow-border flex items-center justify-between gap-2 shadow-duo-glow">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">👑</span>
+          <div>
+            <p class="text-[11px] text-pinkglow-300/80 font-medium">Latest Weight</p>
+            <p id="stat-weight" class="font-serif text-base font-bold text-white">— lbs</p>
+          </div>
+        </div>
+        <div class="text-center px-2 border-x border-mintglow-border/60">
+          <p class="text-[11px] text-pinkglow-300/80 font-medium">Mood Vibe</p>
+          <p id="stat-latest-mood" class="text-lg leading-tight mt-0.5">🥰</p>
+        </div>
+        <div class="text-right">
+          <p class="text-[11px] text-mintglow-300/80 font-medium">Latest Intake</p>
+          <p id="stat-latest-calories" class="font-serif text-base font-bold text-mintglow-400">— kcal</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- PAGE 3: INTERACTIVE MONTHLY CALENDAR -->
+    <div id="page-calendar" class="app-page hidden space-y-4">
+      <section class="bg-obsidian-800 rounded-3xl p-4 shadow-duo-glow border border-mintglow-border">
+        <div class="flex items-center justify-between mb-3.5">
+          <h2 class="font-serif text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-mintglow-500/20 border border-mintglow-400/40 flex items-center justify-center text-mintglow-300">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="4" ry="4"/>
+                <line x1="16" y1="2" x2="16" y2="6"/>
+                <line x1="8" y1="2" x2="8" y2="6"/>
+                <line x1="3" y1="10" x2="21" y2="10"/>
+              </svg>
+            </span>
+            <span id="calendar-month-label">Activity Calendar</span>
+          </h2>
+          <div class="flex items-center gap-1.5">
+            <button id="prev-month" type="button" aria-label="Previous month" class="p-2 rounded-full bg-obsidian-900 hover:bg-mintglow-500/20 text-mintglow-300 border border-mintglow-border transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"/>
+              </svg>
+            </button>
+            <button id="next-month" type="button" aria-label="Next month" class="p-2 rounded-full bg-obsidian-900 hover:bg-mintglow-500/20 text-mintglow-300 border border-mintglow-border transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Days of Week -->
+        <div class="grid grid-cols-7 text-center text-[11px] font-semibold text-mintglow-300/60 mb-2">
+          <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="calendar-grid" class="grid grid-cols-7 gap-1.5 text-center text-xs"></div>
+      </section>
+
+      <!-- Selected Date Logs Panel -->
+      <section class="bg-obsidian-800 rounded-3xl p-4 shadow-pink-soft border border-pinkglow-border">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-serif text-base font-bold text-white">
+            Logs for <span id="selected-date-text" class="text-pinkglow-400">Today</span>
+          </h3>
+          <span id="calendar-day-count" class="text-[11px] font-medium text-mintglow-300">0 entries</span>
+        </div>
+        <div id="calendar-day-feed" class="space-y-3 text-sm">
+          <p class="text-pinkglow-300/60 text-xs text-center py-4">Tap a date above to view check-ins.</p>
+        </div>
+      </section>
+    </div>
+
+    <!-- PAGE 4: PROGRESS & SUMMARY STATS -->
+    <div id="page-progress" class="app-page hidden space-y-4">
+      <!-- Summary Stat Cards (Total Check-Ins, Current Streak, Avg Daily Steps, Avg Daily Calories, Avg Daily Water, Latest Weight) -->
+      <section class="grid grid-cols-2 gap-3">
+        <div class="bg-obsidian-800 rounded-3xl p-4 shadow-pink-soft border border-pinkglow-border">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-[11px] font-medium text-pinkglow-300">Total Check-Ins</p>
+            <span class="text-sm">💖</span>
+          </div>
+          <p id="stat-total" class="font-serif text-2xl font-bold text-white">0</p>
+        </div>
+
+        <div class="bg-obsidian-800 rounded-3xl p-4 shadow-mint-soft border border-mintglow-border">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-[11px] font-medium text-mintglow-300">Current Streak</p>
+            <span class="text-sm">🔥</span>
+          </div>
+          <p id="stat-streak" class="font-serif text-2xl font-bold text-mintglow-400">0 days</p>
+        </div>
+
+        <div class="bg-obsidian-800 rounded-3xl p-4 shadow-pink-soft border border-pinkglow-border">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-[11px] font-medium text-pinkglow-300">Avg Daily Steps</p>
+            <span class="text-sm">👟</span>
+          </div>
+          <p id="stat-steps" class="font-serif text-2xl font-bold text-pinkglow-300">0</p>
+        </div>
+
+        <div class="bg-obsidian-800 rounded-3xl p-4 shadow-mint-soft border border-mintglow-border">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-[11px] font-medium text-mintglow-300">Avg Daily Calories</p>
+            <span class="text-sm">🥗</span>
+          </div>
+          <p id="stat-calories" class="font-serif text-2xl font-bold text-mintglow-300">0 kcal</p>
+        </div>
+
+        <div class="bg-obsidian-800 rounded-3xl p-4 shadow-mint-soft border border-mintglow-border">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-[11px] font-medium text-mintglow-300">Avg Daily Water</p>
+            <span class="text-sm">💧</span>
+          </div>
+          <p id="stat-water" class="font-serif text-2xl font-bold text-mintglow-300">0 oz</p>
+        </div>
+
+        <div class="bg-obsidian-800 rounded-3xl p-4 shadow-pink-soft border border-pinkglow-border">
+          <div class="flex items-center justify-between mb-1">
+            <p class="text-[11px] font-medium text-pinkglow-300">Latest Steps</p>
+            <span class="text-sm">✨</span>
+          </div>
+          <p id="stat-latest-steps" class="font-serif text-2xl font-bold text-white">—</p>
+        </div>
+      </section>
+
+      <!-- Latest Weight & Calorie Highlight Banner -->
+      <section class="bg-obsidian-800 rounded-3xl px-4 py-3.5 border border-mintglow-border flex items-center justify-between shadow-duo-glow">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">👑</span>
+          <div>
+            <p class="text-[11px] text-pinkglow-300/80 font-medium">Latest Logged Weight</p>
+            <p id="stat-weight" class="font-serif text-lg font-bold text-white">— lbs</p>
+          </div>
+        </div>
+        <div class="text-right">
+          <p class="text-[11px] text-mintglow-300/80 font-medium">Latest Daily Intake</p>
+          <p id="stat-latest-calories" class="font-serif text-lg font-bold text-mintglow-400">— kcal</p>
+        </div>
+      </section>
+
+      <!-- Progress Trend Dual Line Chart (Weight & Calories) -->
+      <section class="bg-obsidian-800 rounded-3xl p-4 shadow-duo-glow border border-mintglow-border">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-serif text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-gradient-to-tr from-pinkglow-500/25 to-mintglow-500/25 border border-mintglow-400/40 flex items-center justify-center text-mintglow-300">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+                <polyline points="17 6 23 6 23 12"/>
+              </svg>
+            </span>
+            <span>Glow Progress Trend</span>
+          </h2>
+          <div class="flex items-center gap-2 text-[10px] font-semibold">
+            <span class="text-pinkglow-400">● Weight</span>
+            <span class="text-mintglow-400">● Calories</span>
+          </div>
+        </div>
+        <div class="h-52">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Daily Steps Trend Bar Chart -->
+      <section class="bg-obsidian-800 rounded-3xl p-4 shadow-pink-soft border border-pinkglow-border">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-serif text-lg font-bold text-white flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-pinkglow-500/20 border border-pinkglow-400/40 flex items-center justify-center text-pinkglow-300">
+              <span>👟</span>
+            </span>
+            <span>Steps Trend</span>
+          </h2>
+          <span class="text-[10px] font-semibold text-mintglow-300">Goal: 10,000 steps</span>
+        </div>
+        <div class="h-48">
+          <canvas id="stepsChart"></canvas>
+        </div>
+      </section>
+    </div>
+
   </main>
+
+  <!-- Sticky Mobile Bottom Navigation Bar -->
+  <nav aria-label="Main navigation" class="fixed bottom-0 inset-x-0 z-30 bg-obsidian-900/95 backdrop-blur-lg border-t border-mintglow-border px-3 py-2 shadow-duo-glow">
+    <div class="max-w-lg mx-auto grid grid-cols-4 gap-1.5">
+      <button type="button" data-tab="checkin" onclick="switchPage('checkin')" class="nav-tab flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl text-obsidian-950 bg-gradient-to-r from-pinkglow-400 to-mintglow-400 font-bold shadow-duo-glow transition">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.4 9.6L22 12L14.4 14.4L12 22L9.6 14.4L2 12L9.6 9.6L12 2Z"/>
+        </svg>
+        <span class="text-[11px]">Check-In</span>
+      </button>
+
+      <button type="button" data-tab="feed" onclick="switchPage('feed')" class="nav-tab flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl text-mintglow-300/70 hover:text-pinkglow-300 hover:bg-obsidian-800 font-medium transition">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+        </svg>
+        <span class="text-[11px]">Feed</span>
+      </button>
+
+      <button type="button" data-tab="calendar" onclick="switchPage('calendar')" class="nav-tab flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl text-mintglow-300/70 hover:text-mintglow-300 hover:bg-obsidian-800 font-medium transition">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="4" ry="4"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        <span class="text-[11px]">Calendar</span>
+      </button>
+
+      <button type="button" data-tab="progress" onclick="switchPage('progress')" class="nav-tab flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl text-mintglow-300/70 hover:text-mintglow-300 hover:bg-obsidian-800 font-medium transition">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+          <polyline points="17 6 23 6 23 12"/>
+        </svg>
+        <span class="text-[11px]">Progress</span>
+      </button>
+    </div>
+  </nav>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
     import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
+    // DuoGlow Firebase Configuration
     const firebaseConfig = {
       apiKey: "AIzaSyCrJb5vY2oXaLo5gQJm-jm63RsaMs6m4Vk",
       authDomain: "duo-glow.firebaseapp.com",
@@ -122,97 +568,819 @@
     const overlay = document.getElementById('sync-overlay');
     const badge = document.getElementById('connection-badge');
     const feedList = document.getElementById('feed-list');
+    const calendarDayFeed = document.getElementById('calendar-day-feed');
+    const mealRowsContainer = document.getElementById('meal-rows-container');
+
     let db = null;
     let chartInstance = null;
+    let stepsChartInstance = null;
+    let allEntries = [];
+    let currentCalDate = new Date();
+    let workoutPhotoDataUrl = null;
+    let foodPhotoDataUrl = null;
+
+    function getLocalIsoDate(dateObj = new Date()) {
+      const year = dateObj.getFullYear();
+      const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const day = String(dateObj.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    let selectedIsoDate = getLocalIsoDate();
+    document.getElementById('today-label').textContent = new Date().toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+    // --- 4-PAGE NAVIGATION CONTROLLER ---
+    window.switchPage = (pageName) => {
+      document.querySelectorAll('.app-page').forEach(page => {
+        page.classList.add('hidden');
+      });
+      const target = document.getElementById(`page-${pageName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isActive = btn.dataset.tab === pageName;
+        if (isActive) {
+          btn.className = 'nav-tab flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl text-obsidian-950 bg-gradient-to-r from-pinkglow-400 to-mintglow-400 font-bold shadow-duo-glow transition';
+        } else {
+          btn.className = 'nav-tab flex flex-col items-center justify-center py-1.5 px-2 rounded-2xl text-mintglow-300/70 hover:text-pinkglow-300 hover:bg-obsidian-800 font-medium transition';
+        }
+      });
+
+      if (pageName === 'calendar') renderCalendar();
+      if (pageName === 'progress') {
+        updateChart(allEntries);
+        updateStepsChart(allEntries);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // --- MOOD OF THE DAY (EMOJI-ONLY PICKER) ---
+    const selectedMoodInput = document.getElementById('selected-mood-emoji');
+    const selectedMoodPreview = document.getElementById('selected-mood-preview');
+
+    function setSelectedMoodEmoji(emoji) {
+      selectedMoodInput.value = emoji;
+      selectedMoodPreview.textContent = emoji;
+      document.querySelectorAll('.emoji-mood-btn').forEach(btn => {
+        const isChosen = btn.dataset.emoji === emoji;
+        if (isChosen) {
+          btn.className = 'emoji-mood-btn h-10 rounded-xl bg-gradient-to-tr from-pinkglow-500/25 to-mintglow-500/25 border-2 border-pinkglow-400 ring-2 ring-mintglow-400/40 shadow-duo-glow scale-105 text-lg flex items-center justify-center transition';
+        } else {
+          btn.className = 'emoji-mood-btn h-10 rounded-xl bg-obsidian-800 border border-pinkglow-border/70 opacity-75 hover:opacity-100 hover:border-mintglow-400 text-lg flex items-center justify-center transition';
+        }
+      });
+    }
+
+    document.querySelectorAll('.emoji-mood-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setSelectedMoodEmoji(btn.dataset.emoji);
+      });
+    });
+
+    setSelectedMoodEmoji('🥰');
+
+    // --- DAILY STEP COUNT TRACKER LOGIC ---
+    const STEP_GOAL = 10000;
+    const stepsInput = document.getElementById('steps-input');
+    const stepGoalBadge = document.getElementById('step-goal-badge');
+    const stepProgressBar = document.getElementById('step-progress-bar');
+
+    function updateStepGoalUI() {
+      const val = Math.max(0, Math.round(parseFloat(stepsInput.value) || 0));
+      const pct = Math.min(100, Math.round((val / STEP_GOAL) * 100));
+      stepGoalBadge.textContent = `${val.toLocaleString()} / 10,000 (${pct}%)`;
+      stepProgressBar.style.width = `${pct}%`;
+
+      if (val >= STEP_GOAL) {
+        stepGoalBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mintglow-500/20 text-mintglow-300 border border-mintglow-400/50";
+      } else {
+        stepGoalBadge.className = "text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-pinkglow-500/15 text-pinkglow-300 border border-pinkglow-400/40";
+      }
+    }
+
+    stepsInput.addEventListener('input', updateStepGoalUI);
+
+    document.querySelectorAll('.quick-step-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const addAmount = parseInt(btn.dataset.addSteps, 10) || 0;
+        const current = Math.max(0, Math.round(parseFloat(stepsInput.value) || 0));
+        stepsInput.value = current + addAmount;
+        updateStepGoalUI();
+      });
+    });
+
+    // --- CALORIES PER MEAL TRACKER LOGIC ---
+    const defaultMealTypes = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+
+    function updateLiveCaloriesTotal() {
+      let total = 0;
+      document.querySelectorAll('.meal-cal-input').forEach(input => {
+        const val = parseFloat(input.value);
+        if (!isNaN(val) && val > 0) total += val;
+      });
+      document.getElementById('live-total-calories').textContent = Math.round(total).toLocaleString();
+      return Math.round(total);
+    }
+
+    function addMealRow(mealType = 'Breakfast', mealName = '', calories = '') {
+      const row = document.createElement('div');
+      row.className = 'meal-row grid grid-cols-12 gap-1.5 items-center';
+
+      const optionsHtml = defaultMealTypes.map(type =>
+        `<option value="${type}" ${type === mealType ? 'selected' : ''}>${type}</option>`
+      ).join('');
+
+      row.innerHTML = `
+        <select class="meal-type-select col-span-4 rounded-xl border border-mintglow-border bg-obsidian-800 px-2 py-2 text-xs text-mintglow-300 font-semibold focus:outline-none focus:border-mintglow-400">
+          ${optionsHtml}
+        </select>
+        <input type="text" placeholder="Food item..." value="${mealName}"
+          class="meal-name-input col-span-4 rounded-xl border border-pinkglow-border bg-obsidian-800 px-2.5 py-2 text-xs text-white placeholder-pinkglow-300/35 focus:outline-none focus:border-pinkglow-400">
+        <div class="col-span-3 relative">
+          <input type="number" min="0" placeholder="kcal" value="${calories}"
+            class="meal-cal-input w-full rounded-xl border border-mintglow-border bg-obsidian-800 px-2 py-2 text-xs text-white placeholder-mintglow-300/35 focus:outline-none focus:border-mintglow-400">
+        </div>
+        <button type="button" aria-label="Remove meal" class="remove-meal-btn col-span-1 h-8 rounded-xl bg-obsidian-800 hover:bg-pinkglow-500/20 text-pinkglow-400 text-xs font-bold flex items-center justify-center transition">
+          ✕
+        </button>
+      `;
+
+      const calInput = row.querySelector('.meal-cal-input');
+      calInput.addEventListener('input', updateLiveCaloriesTotal);
+
+      row.querySelector('.remove-meal-btn').addEventListener('click', () => {
+        if (mealRowsContainer.children.length > 1) {
+          row.remove();
+          updateLiveCaloriesTotal();
+        } else {
+          row.querySelector('.meal-name-input').value = '';
+          calInput.value = '';
+          updateLiveCaloriesTotal();
+        }
+      });
+
+      mealRowsContainer.appendChild(row);
+      updateLiveCaloriesTotal();
+    }
+
+    function resetMealRows() {
+      mealRowsContainer.innerHTML = '';
+      addMealRow('Breakfast');
+      addMealRow('Lunch');
+      addMealRow('Dinner');
+    }
+
+    document.getElementById('add-meal-btn').addEventListener('click', () => {
+      const count = mealRowsContainer.children.length;
+      const nextType = count < defaultMealTypes.length ? defaultMealTypes[count] : 'Snack';
+      addMealRow(nextType);
+    });
+
+    resetMealRows();
+
+    // Cute Dark-Pink & Emerald Sample SVG Illustrations for First-Time Empty State
+    function createSampleIllustration(startHex, endHex, strokeHex, label, emoji) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="260" viewBox="0 0 400 260">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${startHex}"/>
+            <stop offset="100%" stop-color="${endHex}"/>
+          </linearGradient>
+        </defs>
+        <rect width="400" height="260" fill="url(#g)"/>
+        <circle cx="200" cy="108" r="46" fill="rgba(52, 211, 153, 0.14)" stroke="${strokeHex}" stroke-width="2"/>
+        <text x="200" y="122" font-size="38" text-anchor="middle" font-family="sans-serif">${emoji}</text>
+        <text x="200" y="188" font-size="15" font-weight="700" fill="${strokeHex}" text-anchor="middle" font-family="sans-serif">${label}</text>
+      </svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    function getSeedSampleEntries() {
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(today.getDate() - 1);
+
+      return [
+        {
+          user: "Jenny",
+          moodEmoji: "🥰",
+          water: "72",
+          weight: "143.5",
+          steps: 10450,
+          totalCalories: 1640,
+          meals: [
+            { type: "Breakfast", name: "Matcha Chia Pudding", calories: 380 },
+            { type: "Lunch", name: "Avocado Chicken Salad", calories: 560 },
+            { type: "Dinner", name: "Herb Salmon & Greens", calories: 700 }
+          ],
+          note: "45 min Sculpt Pilates + Salmon & Avocado Bowl ✨🌿",
+          workoutPhoto: createSampleIllustration("#0d1212", "#261428", "#ff66b3", "Sculpt Pilates Glow", "🧘‍♀️"),
+          foodPhoto: createSampleIllustration("#0d1212", "#122b24", "#34d399", "Herb Salmon & Greens", "🥗"),
+          isoDate: getLocalIsoDate(today),
+          dateStr: today.toLocaleDateString([], { month: 'short', day: 'numeric' })
+        },
+        {
+          user: "Elva",
+          moodEmoji: "✨",
+          water: "64",
+          weight: "145.0",
+          steps: 8200,
+          totalCalories: 1580,
+          meals: [
+            { type: "Breakfast", name: "Greek Yogurt & Berries", calories: 340 },
+            { type: "Lunch", name: "Turkey Quinoa Bowl", calories: 590 },
+            { type: "Dinner", name: "Grilled Veggie Pasta", calories: 650 }
+          ],
+          note: "30 min incline walk + clean meals 💖",
+          workoutPhoto: createSampleIllustration("#0d1212", "#261428", "#ff66b3", "Morning Incline Walk", "👟"),
+          foodPhoto: createSampleIllustration("#0d1212", "#122b24", "#34d399", "Grilled Veggie Pasta", "🍽️"),
+          isoDate: getLocalIsoDate(yesterday),
+          dateStr: yesterday.toLocaleDateString([], { month: 'short', day: 'numeric' })
+        }
+      ];
+    }
+
+    // Persist user's typed name in localStorage ('duoglow_username')
+    const nameInput = document.getElementById('active-user');
+    const savedName = localStorage.getItem('duoglow_username');
+    if (savedName) nameInput.value = savedName;
+    nameInput.addEventListener('input', () => {
+      localStorage.setItem('duoglow_username', nameInput.value);
+    });
+
+    // Compress uploaded images client-side (max 600px JPEG 0.65 quality) so they fit safely in Firestore (<1MB)
+    function compressImageFile(file, maxWidth = 600, quality = 0.65) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Photo Upload Handlers (Workout & Food)
+    function setupPhotoUploader(inputId, previewId, placeholderId, clearBtnId, type) {
+      const input = document.getElementById(inputId);
+      const preview = document.getElementById(previewId);
+      const placeholder = document.getElementById(placeholderId);
+      const clearBtn = document.getElementById(clearBtnId);
+
+      input.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const compressedDataUrl = await compressImageFile(file, 600, 0.65);
+          if (type === 'workout') workoutPhotoDataUrl = compressedDataUrl;
+          if (type === 'food') foodPhotoDataUrl = compressedDataUrl;
+
+          preview.src = compressedDataUrl;
+          preview.classList.remove('hidden');
+          placeholder.classList.add('hidden');
+          clearBtn.classList.remove('hidden');
+          clearBtn.classList.add('flex');
+        } catch (err) {
+          console.error("Image compression error:", err);
+        }
+      });
+
+      clearBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        input.value = '';
+        if (type === 'workout') workoutPhotoDataUrl = null;
+        if (type === 'food') foodPhotoDataUrl = null;
+        preview.src = '';
+        preview.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('flex');
+      });
+    }
+
+    setupPhotoUploader('workout-photo-input', 'workout-preview', 'workout-placeholder', 'clear-workout-photo', 'workout');
+    setupPhotoUploader('food-photo-input', 'food-preview', 'food-placeholder', 'clear-food-photo', 'food');
+
+    // Lightbox Modal Controls
+    window.openPhotoModal = (src, caption) => {
+      const modal = document.getElementById('photo-modal');
+      document.getElementById('modal-image').src = src;
+      document.getElementById('modal-caption').textContent = caption;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closePhotoModal = () => {
+      const modal = document.getElementById('photo-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-banner');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
 
     function hideOverlay() {
       overlay.classList.add('opacity-0');
       setTimeout(() => overlay.style.display = 'none', 300);
     }
 
-    function renderEntries(entries) {
-      if (!entries.length) {
-        feedList.innerHTML = '<p class="text-slate-400 text-xs text-center py-4">No check-ins yet. Log your first update above!</p>';
-      } else {
-        feedList.innerHTML = entries.map(item => `
-          <div class="p-3 rounded-xl bg-blush-50 border border-blush-200 flex justify-between items-start">
-            <div>
-              <span class="text-xs font-bold text-blush-700">${item.user}</span>
-              <p class="text-slate-700 mt-0.5">${item.note}</p>
-              <p class="text-[11px] text-slate-400 mt-1">💧 ${item.water} oz • ⚖️ ${item.weight} lbs</p>
-            </div>
-            <span class="text-[10px] text-slate-400">${item.dateStr || 'Just now'}</span>
-          </div>
-        `).join('');
+    // Streak Counter Calculation
+    function calculateStreak(entries) {
+      const uniqueDates = [...new Set(entries.map(e => e.isoDate).filter(Boolean))].sort().reverse();
+      if (!uniqueDates.length) return 0;
+
+      const todayIso = getLocalIsoDate(new Date());
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayIso = getLocalIsoDate(yesterday);
+
+      if (uniqueDates[0] !== todayIso && uniqueDates[0] !== yesterdayIso) return 0;
+
+      let streak = 0;
+      let cursor = new Date(uniqueDates[0] + 'T00:00:00');
+      for (const dateStr of uniqueDates) {
+        if (dateStr === getLocalIsoDate(cursor)) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
       }
-      updateChart(entries);
+      return streak;
+    }
+
+    // Render Reusable Entry Card HTML (with Meal-by-Meal Calorie Breakdown)
+    function createEntryCardHtml(item) {
+      const hasWorkoutPic = Boolean(item.workoutPhoto);
+      const hasFoodPic = Boolean(item.foodPhoto);
+      const safeUser = String(item.user || 'Member').replace(/'/g, "\\'");
+
+      const totalCals = Number(item.totalCalories) || (Array.isArray(item.meals)
+        ? item.meals.reduce((acc, m) => acc + (Number(m.calories) || 0), 0)
+        : 0);
+      const stepCount = Number(item.steps) || 0;
+      const moodEmoji = item.moodEmoji || item.mood || '';
+
+      const mealsBreakdownHtml = (Array.isArray(item.meals) && item.meals.length > 0) ? `
+        <div class="mt-2.5 p-2.5 rounded-2xl bg-obsidian-950/75 border border-mintglow-border space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] font-bold text-mintglow-300 pb-1 border-b border-mintglow-border/60">
+            <span>🌿 Meal Calorie Breakdown</span>
+            <span>${totalCals.toLocaleString()} kcal total</span>
+          </div>
+          <div class="space-y-1">
+            ${item.meals.map(m => `
+              <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center gap-1.5 truncate pr-2">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-mintglow-500/15 text-mintglow-300 border border-mintglow-400/30 shrink-0">${m.type}</span>
+                  <span class="text-pink-50/90 truncate">${m.name || 'Meal'}</span>
+                </div>
+                <span class="text-pinkglow-300 font-semibold shrink-0">${Number(m.calories || 0).toLocaleString()} kcal</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      const photosGrid = (hasWorkoutPic || hasFoodPic) ? `
+        <div class="grid ${hasWorkoutPic && hasFoodPic ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5 mt-3">
+          ${hasWorkoutPic ? `
+            <div class="group relative rounded-2xl overflow-hidden border border-pinkglow-border bg-obsidian-950 cursor-pointer" onclick="openPhotoModal('${item.workoutPhoto}', '${safeUser} — Workout Photo 💪')">
+              <img src="${item.workoutPhoto}" alt="Workout" class="w-full h-32 object-cover group-hover:scale-105 transition duration-200">
+              <span class="absolute bottom-2 left-2 text-[10px] font-bold bg-obsidian-950/85 backdrop-blur-sm text-pinkglow-300 border border-pinkglow-400/40 px-2.5 py-0.5 rounded-full">
+                💪 Workout
+              </span>
+            </div>
+          ` : ''}
+          ${hasFoodPic ? `
+            <div class="group relative rounded-2xl overflow-hidden border border-mintglow-border bg-obsidian-950 cursor-pointer" onclick="openPhotoModal('${item.foodPhoto}', '${safeUser} — Dinner / Food Photo 🍽️')">
+              <img src="${item.foodPhoto}" alt="Dinner / Food" class="w-full h-32 object-cover group-hover:scale-105 transition duration-200">
+              <span class="absolute bottom-2 left-2 text-[10px] font-bold bg-obsidian-950/85 backdrop-blur-sm text-mintglow-300 border border-mintglow-400/40 px-2.5 py-0.5 rounded-full">
+                🍽️ Food
+              </span>
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      return `
+        <div class="p-4 rounded-2xl bg-obsidian-900/95 border border-mintglow-border space-y-2 shadow-pink-soft">
+          <div class="flex justify-between items-center">
+            <div class="flex items-center gap-1.5">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold text-pinkglow-300 bg-pinkglow-500/15 border border-pinkglow-400/35 px-2.5 py-0.5 rounded-full">
+                <span>🎀</span> ${item.user}
+              </span>
+              ${moodEmoji ? `
+                <span title="Mood of the day" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-obsidian-800 border border-mintglow-400/45 text-sm shadow-mint-soft">
+                  ${moodEmoji}
+                </span>
+              ` : ''}
+            </div>
+            <span class="text-[11px] text-mintglow-300/70 font-medium">${item.dateStr || 'Just now'}</span>
+          </div>
+          <p class="text-pink-50 text-sm leading-relaxed">${item.note}</p>
+          <div class="flex flex-wrap gap-2 pt-0.5">
+            <span class="text-[11px] font-medium text-mintglow-200 bg-obsidian-800 border border-mintglow-border px-2.5 py-0.5 rounded-full">
+              💧 ${item.water} oz
+            </span>
+            <span class="text-[11px] font-medium text-pinkglow-200 bg-obsidian-800 border border-pinkglow-border px-2.5 py-0.5 rounded-full">
+              🌸 ${item.weight} lbs
+            </span>
+            ${stepCount > 0 ? `
+              <span class="text-[11px] font-bold text-pinkglow-300 bg-pinkglow-500/15 border border-pinkglow-400/40 px-2.5 py-0.5 rounded-full">
+                👟 ${stepCount.toLocaleString()} steps
+              </span>
+            ` : ''}
+            ${totalCals > 0 ? `
+              <span class="text-[11px] font-bold text-mintglow-300 bg-mintglow-500/15 border border-mintglow-400/40 px-2.5 py-0.5 rounded-full">
+                🥗 ${totalCals.toLocaleString()} kcal
+              </span>
+            ` : ''}
+          </div>
+          ${mealsBreakdownHtml}
+          ${photosGrid}
+        </div>
+      `;
+    }
+
+    // Monthly Activity Calendar Rendering
+    function renderCalendar() {
+      const grid = document.getElementById('calendar-grid');
+      const label = document.getElementById('calendar-month-label');
+      const year = currentCalDate.getFullYear();
+      const month = currentCalDate.getMonth();
+
+      label.textContent = currentCalDate.toLocaleDateString([], { month: 'long', year: 'numeric' });
+
+      const firstDayIndex = new Date(year, month, 1).getDay();
+      const totalDays = new Date(year, month + 1, 0).getDate();
+      const loggedDates = new Set(allEntries.map(e => e.isoDate).filter(Boolean));
+      const todayIso = getLocalIsoDate();
+
+      let html = '';
+      for (let i = 0; i < firstDayIndex; i++) {
+        html += `<div></div>`;
+      }
+
+      for (let day = 1; day <= totalDays; day++) {
+        const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const hasLog = loggedDates.has(iso);
+        const isToday = iso === todayIso;
+        const isSelected = iso === selectedIsoDate;
+
+        let btnClasses = 'h-11 rounded-2xl flex flex-col items-center justify-center transition cursor-pointer ';
+        if (isSelected) {
+          btnClasses += 'bg-gradient-to-tr from-pinkglow-500 to-mintglow-400 text-obsidian-950 font-bold shadow-duo-glow';
+        } else if (hasLog) {
+          btnClasses += 'bg-obsidian-900 text-mintglow-300 font-bold border border-mintglow-400/50 hover:border-pinkglow-400';
+        } else if (isToday) {
+          btnClasses += 'bg-obsidian-900/60 text-pinkglow-400 font-bold border border-pinkglow-border';
+        } else {
+          btnClasses += 'text-pinkglow-200/60 hover:bg-obsidian-900';
+        }
+
+        html += `
+          <button type="button" data-iso="${iso}" class="cal-day-btn ${btnClasses}">
+            <span>${day}</span>
+            ${hasLog && !isSelected ? '<span class="text-[8px] leading-none text-pinkglow-400 mt-0.5">♥</span>' : ''}
+          </button>
+        `;
+      }
+
+      grid.innerHTML = html;
+
+      document.querySelectorAll('.cal-day-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedIsoDate = btn.dataset.iso;
+          renderCalendar();
+          renderSelectedCalendarDayLogs();
+        });
+      });
+
+      renderSelectedCalendarDayLogs();
+    }
+
+    function renderSelectedCalendarDayLogs() {
+      const dateTitle = document.getElementById('selected-date-text');
+      const countBadge = document.getElementById('calendar-day-count');
+      const todayIso = getLocalIsoDate();
+
+      if (selectedIsoDate === todayIso) {
+        dateTitle.textContent = `Today (${selectedIsoDate})`;
+      } else {
+        const parsed = new Date(selectedIsoDate + 'T00:00:00');
+        dateTitle.textContent = parsed.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+
+      const dayEntries = allEntries.filter(item => item.isoDate === selectedIsoDate);
+      countBadge.textContent = `${dayEntries.length} ${dayEntries.length === 1 ? 'entry' : 'entries'}`;
+
+      if (!dayEntries.length) {
+        calendarDayFeed.innerHTML = `<p class="text-pinkglow-300/55 text-xs text-center py-5">No check-ins logged on this date yet ✨🌿</p>`;
+        return;
+      }
+
+      calendarDayFeed.innerHTML = dayEntries.map(createEntryCardHtml).join('');
+    }
+
+    document.getElementById('prev-month').addEventListener('click', () => {
+      currentCalDate.setMonth(currentCalDate.getMonth() - 1);
+      renderCalendar();
+    });
+
+    document.getElementById('next-month').addEventListener('click', () => {
+      currentCalDate.setMonth(currentCalDate.getMonth() + 1);
+      renderCalendar();
+    });
+
+    // Shared Activity Feed Page Rendering
+    function renderFeed() {
+      document.getElementById('total-feed-badge').textContent = `${allEntries.length} ${allEntries.length === 1 ? 'log' : 'logs'}`;
+      document.getElementById('feed-preview-count').textContent = allEntries.length
+        ? `${allEntries.length} shared ${allEntries.length === 1 ? 'entry' : 'entries'} synced`
+        : 'See partner meals, calories & pics';
+
+      if (!allEntries.length) {
+        feedList.innerHTML = '<p class="text-pinkglow-300/60 text-xs text-center py-6">No check-ins yet. Log your first update on the Check-In tab! 💖🌿</p>';
+        return;
+      }
+
+      feedList.innerHTML = allEntries.map(createEntryCardHtml).join('');
+    }
+
+    // Progress Stats & Dual Chart Update (Weight + Daily Calories + Steps)
+    function updateProgressStats(entries, streak) {
+      document.getElementById('stat-total').textContent = entries.length;
+      document.getElementById('stat-streak').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
+
+      if (entries.length) {
+        const validWaters = entries.map(e => Number(e.water)).filter(n => !isNaN(n) && n > 0);
+        const avgWater = validWaters.length
+          ? Math.round(validWaters.reduce((sum, val) => sum + val, 0) / validWaters.length)
+          : 0;
+        document.getElementById('stat-water').textContent = `${avgWater} oz`;
+
+        const validSteps = entries.map(e => Number(e.steps)).filter(n => !isNaN(n) && n > 0);
+        const avgSteps = validSteps.length
+          ? Math.round(validSteps.reduce((sum, val) => sum + val, 0) / validSteps.length)
+          : 0;
+        document.getElementById('stat-steps').textContent = avgSteps.toLocaleString();
+        document.getElementById('stat-latest-steps').textContent = validSteps.length
+          ? `${validSteps[0].toLocaleString()}`
+          : '—';
+
+        const validCals = entries
+          .map(e => Number(e.totalCalories) || (Array.isArray(e.meals) ? e.meals.reduce((s, m) => s + (Number(m.calories) || 0), 0) : 0))
+          .filter(n => !isNaN(n) && n > 0);
+        const avgCals = validCals.length
+          ? Math.round(validCals.reduce((sum, val) => sum + val, 0) / validCals.length)
+          : 0;
+        document.getElementById('stat-calories').textContent = `${avgCals.toLocaleString()} kcal`;
+        document.getElementById('stat-latest-calories').textContent = validCals.length ? `${validCals[0].toLocaleString()} kcal` : '— kcal';
+
+        const latestWeight = entries[0].weight;
+        document.getElementById('stat-weight').textContent = latestWeight ? `${latestWeight} lbs` : '— lbs';
+
+        const recentMoods = entries
+          .map(e => e.moodEmoji || e.mood)
+          .filter(Boolean)
+          .slice(0, 3);
+        document.getElementById('stat-latest-mood').textContent = recentMoods.length ? recentMoods.join(' ') : '🥰';
+      } else {
+        document.getElementById('stat-water').textContent = '0 oz';
+        document.getElementById('stat-steps').textContent = '0';
+        document.getElementById('stat-latest-steps').textContent = '—';
+        document.getElementById('stat-calories').textContent = '0 kcal';
+        document.getElementById('stat-latest-calories').textContent = '— kcal';
+        document.getElementById('stat-weight').textContent = '— lbs';
+        document.getElementById('stat-latest-mood').textContent = '🥰';
+      }
     }
 
     function updateChart(entries) {
-      const ctx = document.getElementById('trendChart').getContext('2d');
+      const canvas = document.getElementById('trendChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
       const recent = [...entries].reverse().slice(-7);
       if (chartInstance) chartInstance.destroy();
+
       chartInstance = new Chart(ctx, {
         type: 'line',
         data: {
-          labels: recent.map(e => e.user),
+          labels: recent.map(e => `${e.user} (${e.dateStr || ''})`),
+          datasets: [
+            {
+              label: 'Weight (lbs)',
+              data: recent.map(e => Number(e.weight) || null),
+              borderColor: '#ff66b3',
+              backgroundColor: 'rgba(255, 102, 179, 0.14)',
+              pointBackgroundColor: '#ff99cc',
+              pointBorderColor: '#070909',
+              pointRadius: 5,
+              tension: 0.38,
+              fill: true,
+              yAxisID: 'yWeight'
+            },
+            {
+              label: 'Calories (kcal)',
+              data: recent.map(e => Number(e.totalCalories) || (Array.isArray(e.meals) ? e.meals.reduce((s, m) => s + (Number(m.calories) || 0), 0) : null)),
+              borderColor: '#34d399',
+              backgroundColor: 'rgba(52, 211, 153, 0.12)',
+              pointBackgroundColor: '#6ee7b7',
+              pointBorderColor: '#070909',
+              pointRadius: 5,
+              tension: 0.38,
+              fill: false,
+              yAxisID: 'yCalories'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              ticks: { color: '#ff99cc', font: { size: 10 } },
+              grid: { display: false }
+            },
+            yWeight: {
+              type: 'linear',
+              position: 'left',
+              ticks: { color: '#ff99cc', font: { size: 10 } },
+              grid: { color: 'rgba(255, 102, 179, 0.10)' }
+            },
+            yCalories: {
+              type: 'linear',
+              position: 'right',
+              ticks: { color: '#6ee7b7', font: { size: 10 } },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    }
+
+    function updateStepsChart(entries) {
+      const canvas = document.getElementById('stepsChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const recent = [...entries].reverse().slice(-7);
+      if (stepsChartInstance) stepsChartInstance.destroy();
+
+      stepsChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: recent.map(e => `${e.user} (${e.dateStr || ''})`),
           datasets: [{
-            label: 'Weight (lbs)',
-            data: recent.map(e => Number(e.weight)),
-            borderColor: '#f45b93',
-            backgroundColor: 'rgba(244, 91, 147, 0.15)',
-            tension: 0.35,
-            fill: true
+            label: 'Steps',
+            data: recent.map(e => Number(e.steps) || 0),
+            backgroundColor: recent.map(e => (Number(e.steps) || 0) >= STEP_GOAL
+              ? 'rgba(52, 211, 153, 0.75)'
+              : 'rgba(255, 102, 179, 0.75)'),
+            borderColor: recent.map(e => (Number(e.steps) || 0) >= STEP_GOAL
+              ? '#34d399'
+              : '#ff66b3'),
+            borderWidth: 1.5,
+            borderRadius: 10
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { display: false } }
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              ticks: { color: '#ff99cc', font: { size: 10 } },
+              grid: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: '#6ee7b7', font: { size: 10 } },
+              grid: { color: 'rgba(52, 211, 153, 0.10)' }
+            }
+          }
         }
       });
     }
 
+    function renderAll(entries) {
+      allEntries = entries;
+      const streak = calculateStreak(entries);
+      document.getElementById('streak-count').textContent = streak;
+      renderFeed();
+      renderCalendar();
+      updateProgressStats(entries, streak);
+      updateChart(entries);
+      updateStepsChart(entries);
+    }
+
+    // Initialize Firebase with Graceful Fallback to Local Storage
     async function initApp() {
-      lucide.createIcons();
       try {
         const app = initializeApp(firebaseConfig);
-        const analytics = getAnalytics(app);
+        try { getAnalytics(app); } catch (_) {}
         db = getFirestore(app);
-        
-        badge.textContent = "Cloud Connected";
-        badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-medium";
+
+        badge.textContent = "Cloud Synced";
+        badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-mintglow-500/20 text-mintglow-300 border border-mintglow-400/50 font-semibold";
 
         const q = query(collection(db, "duoglow_logs"), orderBy("createdAt", "desc"));
         onSnapshot(q, (snapshot) => {
           const items = snapshot.docs.map(doc => doc.data());
-          renderEntries(items);
+          if (items.length === 0) {
+            const localSaved = JSON.parse(localStorage.getItem('duoglow_entries') || '[]');
+            renderAll(localSaved.length ? localSaved : getSeedSampleEntries());
+          } else {
+            renderAll(items);
+          }
           hideOverlay();
         }, (err) => {
-          console.error("Database error:", err);
+          console.warn("Firestore listener fallback:", err);
           fallbackToLocal();
         });
       } catch (err) {
-        console.error("Initialization failed:", err);
+        console.warn("Firebase init fallback:", err);
         fallbackToLocal();
       }
     }
 
     function fallbackToLocal() {
+      db = null;
       badge.textContent = "Offline Mode";
-      badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-amber-100 text-amber-700 font-medium";
-      const saved = JSON.parse(localStorage.getItem('duoglow_entries') || '[]');
-      renderEntries(saved);
+      badge.className = "text-[11px] px-2.5 py-1 rounded-full bg-obsidian-800 text-pinkglow-300 border border-pinkglow-border font-medium";
+      let saved = JSON.parse(localStorage.getItem('duoglow_entries') || '[]');
+      if (!saved.length) {
+        saved = getSeedSampleEntries();
+        localStorage.setItem('duoglow_entries', JSON.stringify(saved));
+      }
+      renderAll(saved);
       hideOverlay();
     }
 
+    // Handle Check-In Form Submission
     document.getElementById('checkin-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const userName = document.getElementById('active-user').value.trim();
+      if (!userName) return;
+
+      const submitBtn = document.getElementById('submit-btn');
+      submitBtn.disabled = true;
+
+      // Collect non-empty meals & calculate total calories
+      const meals = [];
+      document.querySelectorAll('.meal-row').forEach(row => {
+        const type = row.querySelector('.meal-type-select').value;
+        const name = row.querySelector('.meal-name-input').value.trim();
+        const calVal = parseFloat(row.querySelector('.meal-cal-input').value);
+        if (name || (!isNaN(calVal) && calVal > 0)) {
+          meals.push({
+            type,
+            name: name || type,
+            calories: !isNaN(calVal) && calVal > 0 ? Math.round(calVal) : 0
+          });
+        }
+      });
+
+      const totalCalories = meals.reduce((sum, m) => sum + m.calories, 0);
+
       const entry = {
-        user: document.getElementById('active-user').value,
+        user: userName,
+        moodEmoji: document.getElementById('selected-mood-emoji').value || '🥰',
+        mood: document.getElementById('selected-mood-emoji').value || '🥰',
         water: document.getElementById('water-input').value,
         weight: document.getElementById('weight-input').value,
+        steps: Math.max(0, Math.round(parseFloat(document.getElementById('steps-input').value) || 0)),
+        meals,
+        totalCalories,
         note: document.getElementById('note-input').value,
+        workoutPhoto: workoutPhotoDataUrl || '',
+        foodPhoto: foodPhotoDataUrl || '',
+        isoDate: getLocalIsoDate(),
         dateStr: new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })
       };
 
@@ -220,20 +1388,34 @@
         try {
           await addDoc(collection(db, "duoglow_logs"), { ...entry, createdAt: serverTimestamp() });
         } catch (err) {
-          console.error("Send error", err);
+          console.warn("Firestore write fallback:", err);
           saveLocalFallback(entry);
         }
       } else {
         saveLocalFallback(entry);
       }
-      e.target.reset();
+
+      // Reset inputs while preserving the user's typed name
+      setSelectedMoodEmoji('🥰');
+      document.getElementById('water-input').value = '';
+      document.getElementById('weight-input').value = '';
+      document.getElementById('steps-input').value = '';
+      updateStepGoalUI();
+      document.getElementById('note-input').value = '';
+      resetMealRows();
+      document.getElementById('clear-workout-photo').click();
+      document.getElementById('clear-food-photo').click();
+      submitBtn.disabled = false;
+
+      showToast("Check-in, mood, steps & calories logged! 💖🌿");
+      switchPage('feed');
     });
 
     function saveLocalFallback(entry) {
       const saved = JSON.parse(localStorage.getItem('duoglow_entries') || '[]');
       saved.unshift(entry);
       localStorage.setItem('duoglow_entries', JSON.stringify(saved));
-      renderEntries(saved);
+      renderAll(saved);
     }
 
     setTimeout(hideOverlay, 5000);
