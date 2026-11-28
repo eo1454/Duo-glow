@@ -1,0 +1,1784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DuoGlow — Shared Wellness & Accountability</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Weekly Weight Trends -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'serif'],
+                    },
+                    colors: {
+                        blush: {
+                            50: '#fff8fa',
+                            100: '#fff0f5',
+                            200: '#ffe0eb',
+                            300: '#ffc2d9',
+                            400: '#ff94bd',
+                            500: '#f45b93',
+                            600: '#e13675',
+                            700: '#be235b',
+                        },
+                        rosegold: {
+                            100: '#f9ebe7',
+                            200: '#f2d5cd',
+                            400: '#d89b8c',
+                            500: '#c57b6a',
+                            600: '#a85f4f',
+                        },
+                        cream: '#fffcfa',
+                        mauve: {
+                            50: '#faf6f9',
+                            100: '#f3eaf1',
+                            500: '#9e6b8e',
+                            700: '#6b425e',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #fff8fa;
+            background-image: radial-gradient(at 0% 0%, #ffe8f0 0px, transparent 50%),
+                              radial-gradient(at 100% 100%, #f9ebe7 0px, transparent 50%);
+            background-attachment: fixed;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .font-editorial {
+            font-family: 'Playfair Display', serif;
+        }
+        /* Soft Aesthetic Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #f5c2d3;
+            border-radius: 9999px;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 214, 229, 0.7);
+            box-shadow: 0 8px 30px -12px rgba(225, 54, 117, 0.12);
+        }
+    </style>
+</head>
+<body class="text-stone-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Toast / Notification Banner (Replaces alert()) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-screen" class="fixed inset-0 bg-blush-50 z-40 flex flex-col items-center justify-center p-6">
+        <div class="w-12 h-12 border-4 border-blush-200 border-t-blush-500 rounded-full animate-spin mb-4"></div>
+        <p class="text-mauve-700 font-semibold animate-pulse">Syncing DuoGlow...</p>
+    </div>
+
+    <!-- ONBOARDING / ROOM SETUP VIEW -->
+    <div id="setup-view" class="hidden flex-1 flex items-center justify-center p-4">
+        <div class="w-full max-w-md glass-card rounded-[2rem] p-6 sm:p-8">
+            <div class="flex flex-col items-center justify-center mb-5">
+                <div class="bg-gradient-to-tr from-blush-500 to-rosegold-400 text-white p-3 rounded-2xl shadow-lg shadow-blush-200 mb-3">
+                    <i data-lucide="sparkles" class="w-6 h-6"></i>
+                </div>
+                <h1 class="text-3xl font-editorial font-bold tracking-tight text-stone-900">DuoGlow</h1>
+                <p class="text-center text-mauve-500 text-sm mt-1">Bestie wellness, nutrition & glow-up accountability.</p>
+            </div>
+
+            <!-- Step 1: Profile Setup -->
+            <div class="space-y-4 mb-6">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-mauve-500 mb-1.5">Your Name</label>
+                    <input type="text" id="setup-name" placeholder="e.g., Chloe" maxlength="20"
+                        class="w-full px-4 py-3 rounded-2xl bg-white border border-blush-200 focus:outline-none focus:ring-2 focus:ring-blush-400 font-medium text-stone-800">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-mauve-500 mb-1.5">Choose Your Vibe</label>
+                    <div id="avatar-picker" class="grid grid-cols-6 gap-2">
+                        <!-- Populated via JS -->
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-mauve-500 mb-1.5">Daily Protein (g)</label>
+                        <input type="number" id="setup-protein-goal" value="130" min="30" max="500"
+                            class="w-full px-4 py-2.5 rounded-2xl bg-white border border-blush-200 focus:outline-none focus:ring-2 focus:ring-blush-400 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-mauve-500 mb-1.5">Daily Water (oz)</label>
+                        <input type="number" id="setup-water-goal" value="80" min="16" max="300"
+                            class="w-full px-4 py-2.5 rounded-2xl bg-white border border-blush-200 focus:outline-none focus:ring-2 focus:ring-blush-400 font-semibold">
+                    </div>
+                </div>
+            </div>
+
+            <div class="border-t border-blush-200/70 pt-5 space-y-3">
+                <button id="btn-create-room" class="w-full py-3.5 px-4 bg-gradient-to-r from-blush-500 to-blush-600 hover:from-blush-600 hover:to-blush-700 active:scale-[0.99] text-white font-bold rounded-2xl shadow-lg shadow-blush-200 transition flex items-center justify-center gap-2">
+                    <i data-lucide="heart" class="w-4 h-4 fill-white"></i>
+                    Create Bestie Room
+                </button>
+
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-blush-200"></div>
+                    <span class="flex-shrink mx-3 text-xs font-semibold text-mauve-500 uppercase">or join bestie</span>
+                    <div class="flex-grow border-t border-blush-200"></div>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="setup-room-code" placeholder="CODE" maxlength="8"
+                        class="w-1/2 px-4 py-3 rounded-2xl bg-white border border-blush-200 uppercase font-bold tracking-widest text-center text-blush-700 focus:outline-none focus:ring-2 focus:ring-rosegold-400">
+                    <button id="btn-join-room" class="w-1/2 py-3 px-4 bg-rosegold-500 hover:bg-rosegold-600 active:scale-[0.99] text-white font-bold rounded-2xl shadow-md shadow-rosegold-200 transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        Join Room
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP DASHBOARD -->
+    <div id="app-view" class="hidden flex-1 flex flex-col max-w-3xl w-full mx-auto pb-24">
+        
+        <!-- Top Header -->
+        <header class="bg-white/85 backdrop-blur-md sticky top-0 z-30 border-b border-blush-200/70 px-4 py-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-gradient-to-tr from-blush-500 to-rosegold-400 text-white p-2 rounded-2xl shadow-sm">
+                        <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-editorial font-bold text-xl text-stone-900 leading-none">DuoGlow</h1>
+                            <button id="btn-copy-room" title="Tap to copy Room Code"
+                                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blush-100 text-blush-700 border border-blush-200 hover:bg-blush-200/70 transition">
+                                <span id="header-room-code">------</span>
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                        <p id="header-partner-status" class="text-xs text-mauve-500 mt-0.5">Waiting for your bestie to join...</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-open-settings" class="p-2.5 text-mauve-700 hover:bg-blush-100 rounded-2xl transition" title="Profile & Goals">
+                        <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Date Navigation Bar -->
+            <div class="flex items-center justify-between mt-3 bg-blush-100/80 p-1 rounded-2xl border border-blush-200/50">
+                <button id="btn-prev-day" class="p-2 rounded-xl hover:bg-white hover:shadow-sm text-mauve-700 transition">
+                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                </button>
+                <div class="flex items-center gap-2">
+                    <i data-lucide="calendar-heart" class="w-4 h-4 text-blush-600"></i>
+                    <span id="current-date-label" class="font-bold text-sm text-stone-800">Today</span>
+                    <button id="btn-today" class="hidden text-xs font-bold px-2.5 py-0.5 bg-blush-500 text-white rounded-full shadow-sm">Today</button>
+                </div>
+                <button id="btn-next-day" class="p-2 rounded-xl hover:bg-white hover:shadow-sm text-mauve-700 transition">
+                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- TAB 1: TODAY'S CHECK-IN -->
+        <main id="tab-checkin" class="p-4 space-y-5">
+            
+            <!-- Side-by-Side Bestie Live Pulse -->
+            <section class="glass-card rounded-3xl p-4 sm:p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-mauve-500">Bestie Daily Pulse</h2>
+                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-blush-700 bg-blush-100 px-2.5 py-0.5 rounded-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blush-500 animate-pulse"></span> Live Sync
+                    </span>
+                </div>
+                <div id="partner-scoreboard" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- My Daily Protein Tracker -->
+            <section class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-2.5 bg-blush-100 text-blush-600 rounded-2xl">
+                            <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-stone-900">Protein Intake</h3>
+                            <p class="text-xs text-mauve-500">Target: <span id="my-protein-goal-display">130</span>g daily</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span id="my-protein-current" class="text-2xl font-extrabold text-stone-900">0</span>
+                        <span class="text-sm font-semibold text-mauve-500">g</span>
+                    </div>
+                </div>
+
+                <!-- Rose-Gold / Blush Progress Bar -->
+                <div class="w-full h-3.5 bg-blush-100 rounded-full overflow-hidden my-3">
+                    <div id="my-protein-bar" class="h-full bg-gradient-to-r from-blush-400 via-blush-500 to-rosegold-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <!-- Quick Add Buttons -->
+                <div class="grid grid-cols-4 gap-2 mt-3">
+                    <button onclick="addProtein(10)" class="py-2.5 px-2 bg-blush-100/80 hover:bg-blush-200/70 active:scale-95 text-blush-700 font-bold text-sm rounded-2xl transition">+10g</button>
+                    <button onclick="addProtein(25)" class="py-2.5 px-2 bg-blush-100/80 hover:bg-blush-200/70 active:scale-95 text-blush-700 font-bold text-sm rounded-2xl transition">+25g</button>
+                    <button onclick="addProtein(40)" class="py-2.5 px-2 bg-blush-100/80 hover:bg-blush-200/70 active:scale-95 text-blush-700 font-bold text-sm rounded-2xl transition">+40g</button>
+                    <button onclick="openCustomModal('protein')" class="py-2.5 px-2 bg-mauve-100 hover:bg-mauve-200/70 active:scale-95 text-mauve-700 font-semibold text-sm rounded-2xl transition">Custom</button>
+                </div>
+            </section>
+
+            <!-- My Daily Water Tracker -->
+            <section class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-2.5 bg-rosegold-100 text-rosegold-600 rounded-2xl">
+                            <i data-lucide="droplets" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-stone-900">Hydration & Glow</h3>
+                            <p class="text-xs text-mauve-500">Target: <span id="my-water-goal-display">80</span> oz daily</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span id="my-water-current" class="text-2xl font-extrabold text-stone-900">0</span>
+                        <span class="text-sm font-semibold text-mauve-500">oz</span>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="w-full h-3.5 bg-rosegold-100 rounded-full overflow-hidden my-3">
+                    <div id="my-water-bar" class="h-full bg-gradient-to-r from-rosegold-400 to-blush-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+
+                <!-- Quick Add Buttons -->
+                <div class="grid grid-cols-4 gap-2 mt-3">
+                    <button onclick="addWater(8)" class="py-2.5 px-2 bg-rosegold-100/80 hover:bg-rosegold-200/70 active:scale-95 text-rosegold-600 font-bold text-sm rounded-2xl transition">+8 oz<span class="block text-[10px] font-normal opacity-80">1 Glass</span></button>
+                    <button onclick="addWater(16)" class="py-2.5 px-2 bg-rosegold-100/80 hover:bg-rosegold-200/70 active:scale-95 text-rosegold-600 font-bold text-sm rounded-2xl transition">+16 oz<span class="block text-[10px] font-normal opacity-80">Bottle</span></button>
+                    <button onclick="addWater(24)" class="py-2.5 px-2 bg-rosegold-100/80 hover:bg-rosegold-200/70 active:scale-95 text-rosegold-600 font-bold text-sm rounded-2xl transition">+24 oz<span class="block text-[10px] font-normal opacity-80">Stanley</span></button>
+                    <button onclick="openCustomModal('water')" class="py-2.5 px-2 bg-mauve-100 hover:bg-mauve-200/70 active:scale-95 text-mauve-700 font-semibold text-sm rounded-2xl transition">Custom</button>
+                </div>
+            </section>
+
+            <!-- Workout Tracker (Minimum 30 Min Goal) -->
+            <section class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-2.5 bg-mauve-100 text-mauve-700 rounded-2xl">
+                            <i data-lucide="flame" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-stone-900">Daily Movement</h3>
+                            <p class="text-xs text-mauve-500">Minimum 30 mins goal</p>
+                        </div>
+                    </div>
+
+                    <!-- 30-Min Goal Badge -->
+                    <div id="workout-goal-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-blush-100 text-blush-700 flex items-center gap-1.5">
+                        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                        <span>0 / 30 min</span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-mauve-500 uppercase mb-1">Minutes</label>
+                        <input type="number" id="workout-minutes-input" min="0" max="300" placeholder="30"
+                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 font-bold text-stone-800 focus:outline-none focus:ring-2 focus:ring-blush-400">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[11px] font-bold text-mauve-500 uppercase mb-1">Workout / Vibe</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="workout-notes-input" placeholder="e.g., Hot Girl Walk, Pilates, Glutes..."
+                                class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 text-sm focus:outline-none focus:ring-2 focus:ring-blush-400">
+                            <button id="btn-save-workout" class="px-4 py-2.5 bg-blush-500 hover:bg-blush-600 active:scale-95 text-white font-bold rounded-2xl shadow-sm transition shrink-0">
+                                Save
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button onclick="quickWorkout(30)" class="text-xs font-bold px-3 py-1.5 rounded-full bg-blush-100 text-blush-700 hover:bg-blush-200/70 transition">+30m Hot Girl Walk</button>
+                    <button onclick="quickWorkout(45)" class="text-xs font-bold px-3 py-1.5 rounded-full bg-blush-100 text-blush-700 hover:bg-blush-200/70 transition">+45m Pilates / Lift</button>
+                    <button onclick="quickWorkout(60)" class="text-xs font-bold px-3 py-1.5 rounded-full bg-blush-100 text-blush-700 hover:bg-blush-200/70 transition">+60m Full Session</button>
+                </div>
+            </section>
+
+            <!-- Photo Check-in Quick Triggers -->
+            <section class="grid grid-cols-2 gap-3">
+                <button onclick="openPhotoModal('meal')" class="glass-card hover:bg-blush-100/50 active:scale-[0.99] border-2 border-dashed border-blush-300 rounded-3xl p-4 flex flex-col items-center justify-center text-center gap-2 transition group">
+                    <div class="p-3 bg-blush-100 text-blush-600 rounded-2xl group-hover:scale-110 transition">
+                        <i data-lucide="camera" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <span class="block font-bold text-sm text-stone-800">Snap Meal Pic</span>
+                        <span class="block text-xs text-mauve-500">Share plate & protein</span>
+                    </div>
+                </button>
+
+                <button onclick="openPhotoModal('workout')" class="glass-card hover:bg-rosegold-100/50 active:scale-[0.99] border-2 border-dashed border-rosegold-400/70 rounded-3xl p-4 flex flex-col items-center justify-center text-center gap-2 transition group">
+                    <div class="p-3 bg-rosegold-100 text-rosegold-600 rounded-2xl group-hover:scale-110 transition">
+                        <i data-lucide="sparkles" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <span class="block font-bold text-sm text-stone-800">Workout Summary</span>
+                        <span class="block text-xs text-mauve-500">Post watch/mirror pic</span>
+                    </div>
+                </button>
+            </section>
+
+        </main>
+
+        <!-- TAB 2: MONTHLY PROGRESS CALENDAR -->
+        <main id="tab-calendar" class="hidden p-4 space-y-4">
+            <section class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 id="calendar-month-title" class="text-xl font-editorial font-bold text-stone-900">Month Year</h2>
+                        <p class="text-xs text-mauve-500">Tap any day to see both besties' check-ins</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-cal-prev" class="p-2 bg-blush-100 hover:bg-blush-200/70 text-blush-700 rounded-xl transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <button id="btn-cal-next" class="p-2 bg-blush-100 hover:bg-blush-200/70 text-blush-700 rounded-xl transition">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Legend -->
+                <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-mauve-700 bg-blush-50/90 p-2.5 rounded-2xl mb-4 border border-blush-200/50">
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blush-500"></span> Protein</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rosegold-500"></span> Water</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> 30m+ Workout</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Photo</span>
+                    <span class="flex items-center gap-1 text-purple-700">🌸 Period Week</span>
+                </div>
+
+                <!-- Weekday Headers -->
+                <div class="grid grid-cols-7 text-center text-[11px] font-bold uppercase text-mauve-500 mb-2">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+                </div>
+
+                <!-- Calendar Grid -->
+                <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
+                    <!-- Populated dynamically -->
+                </div>
+            </section>
+
+            <!-- Selected Day Summary Card -->
+            <section id="calendar-day-summary" class="glass-card rounded-3xl p-5">
+                <!-- Populated dynamically when a day is clicked -->
+            </section>
+        </main>
+
+        <!-- TAB 3: BESTIE PHOTO FEED -->
+        <main id="tab-feed" class="hidden p-4 space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-editorial font-bold text-stone-900">Bestie Photo Diary</h2>
+                    <p class="text-xs text-mauve-500">Meals & movement for <span id="feed-date-subtitle" class="font-bold text-blush-700">today</span></p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="openPhotoModal('meal')" class="px-3 py-2 bg-blush-500 hover:bg-blush-600 text-white text-xs font-bold rounded-2xl flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="utensils" class="w-3.5 h-3.5"></i> + Meal
+                    </button>
+                    <button onclick="openPhotoModal('workout')" class="px-3 py-2 bg-rosegold-500 hover:bg-rosegold-600 text-white text-xs font-bold rounded-2xl flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> + Workout
+                    </button>
+                </div>
+            </div>
+
+            <div id="photo-feed-list" class="space-y-4">
+                <!-- Feed cards rendered here -->
+            </div>
+        </main>
+
+        <!-- TAB 4: WEEKLY WEIGHT & PERIOD WEEK TRACKING -->
+        <main id="tab-weight" class="hidden p-4 space-y-5">
+            
+            <!-- Log Weekly Weight Card -->
+            <section class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-2.5 bg-blush-100 text-blush-600 rounded-2xl">
+                            <i data-lucide="scale" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-stone-900">Weekly Weigh-In</h3>
+                            <p class="text-xs text-mauve-500">Track progress with grace & consistency</p>
+                        </div>
+                    </div>
+
+                    <!-- Unit Toggle -->
+                    <div class="flex bg-blush-100 p-1 rounded-xl text-xs font-bold">
+                        <button id="unit-lbs" onclick="setWeightUnit('lbs')" class="px-2.5 py-1 rounded-lg bg-white text-blush-700 shadow-sm transition">LBS</button>
+                        <button id="unit-kg" onclick="setWeightUnit('kg')" class="px-2.5 py-1 rounded-lg text-mauve-500 transition">KG</button>
+                    </div>
+                </div>
+
+                <!-- Period Week Toggle -->
+                <div class="mb-3 p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 to-blush-100/80 border border-purple-200/70">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-xl">🌸</span>
+                            <div>
+                                <span class="block text-sm font-bold text-purple-950">Period Week</span>
+                                <span class="block text-[11px] text-purple-800/80">Accounts for water retention (0 lb loss is totally normal!)</span>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="period-week-toggle" class="w-5 h-5 accent-blush-600 rounded-lg cursor-pointer">
+                    </label>
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="number" step="0.1" id="weight-input" placeholder="Enter weight (e.g. 142.5)"
+                        class="w-full px-4 py-3 rounded-2xl bg-white border border-blush-200 font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-blush-400">
+                    <button id="btn-log-weight" class="px-5 py-3 bg-gradient-to-r from-blush-500 to-blush-600 hover:from-blush-600 hover:to-blush-700 active:scale-95 text-white font-bold rounded-2xl shadow-md shadow-blush-200 transition shrink-0">
+                        Log
+                    </button>
+                </div>
+            </section>
+
+            <!-- Chart Comparison -->
+            <section class="glass-card rounded-3xl p-5">
+                <div class="flex items-center justify-between mb-1">
+                    <h3 class="font-bold text-stone-900">Bestie Progress Trend</h3>
+                    <span class="text-[11px] font-semibold text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full">🌸 = Period Week</span>
+                </div>
+                <p class="text-xs text-mauve-500 mb-4">Weekly check-in trajectory</p>
+                <div class="relative h-60 w-full">
+                    <canvas id="weightChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Weight History Log -->
+            <section class="glass-card rounded-3xl p-5">
+                <h3 class="font-bold text-stone-900 mb-3">Weigh-In History</h3>
+                <div id="weight-history-list" class="divide-y divide-blush-100">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Bottom Navigation Bar (4 Tabs) -->
+        <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-blush-200/80 z-30">
+            <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+                <button onclick="switchTab('checkin')" id="nav-checkin" class="flex flex-col items-center justify-center gap-1 text-blush-600 font-bold text-[11px] transition">
+                    <i data-lucide="heart-handshake" class="w-5 h-5"></i>
+                    <span>Today</span>
+                </button>
+                <button onclick="switchTab('calendar')" id="nav-calendar" class="flex flex-col items-center justify-center gap-1 text-mauve-500 hover:text-blush-600 font-medium text-[11px] transition">
+                    <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                    <span>Calendar</span>
+                </button>
+                <button onclick="switchTab('feed')" id="nav-feed" class="relative flex flex-col items-center justify-center gap-1 text-mauve-500 hover:text-blush-600 font-medium text-[11px] transition">
+                    <i data-lucide="camera" class="w-5 h-5"></i>
+                    <span>Photos</span>
+                    <span id="feed-badge" class="hidden absolute top-2.5 right-1/3 w-2 h-2 bg-blush-500 rounded-full"></span>
+                </button>
+                <button onclick="switchTab('weight')" id="nav-weight" class="flex flex-col items-center justify-center gap-1 text-mauve-500 hover:text-blush-600 font-medium text-[11px] transition">
+                    <i data-lucide="trending-down" class="w-5 h-5"></i>
+                    <span>Weight</span>
+                </button>
+            </div>
+        </nav>
+
+    </div>
+
+    <!-- MODAL: PHOTO UPLOAD (MEAL OR WORKOUT SUMMARY) -->
+    <div id="photo-modal" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-cream w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 shadow-2xl border border-blush-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="photo-modal-title" class="text-xl font-editorial font-bold text-stone-900">Snap Meal Check-In</h3>
+                <button onclick="closePhotoModal()" class="p-2 bg-blush-100 hover:bg-blush-200 rounded-full text-blush-700">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- File Input / Preview -->
+                <label class="block cursor-pointer">
+                    <input type="file" id="photo-file-input" accept="image/*" class="hidden" onchange="handleImageSelect(event)">
+                    <div id="photo-dropzone" class="border-2 border-dashed border-blush-300 hover:border-blush-500 rounded-2xl p-6 text-center bg-blush-50/70 transition">
+                        <i data-lucide="camera" class="w-8 h-8 text-blush-500 mx-auto mb-2"></i>
+                        <p class="text-sm font-bold text-stone-700">Tap to snap or choose photo</p>
+                        <p class="text-xs text-mauve-500 mt-1">Auto-compressed for instant bestie sync</p>
+                    </div>
+                    <img id="photo-preview" class="hidden w-full h-52 object-cover rounded-2xl border border-blush-200" alt="Preview">
+                </label>
+
+                <!-- Meal Specific Fields -->
+                <div id="meal-fields" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Meal Description</label>
+                        <input type="text" id="meal-caption" placeholder="e.g., Matcha protein smoothie & avocado toast"
+                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 text-sm focus:outline-none focus:ring-2 focus:ring-blush-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Estimated Protein (g) — Optional (Auto-logs!)</label>
+                        <input type="number" id="meal-protein-est" placeholder="e.g., 35"
+                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blush-400">
+                    </div>
+                </div>
+
+                <!-- Workout Specific Fields -->
+                <div id="workout-fields" class="hidden space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Workout Summary / Notes</label>
+                        <input type="text" id="workout-pic-caption" placeholder="e.g., 40 min Reformer Pilates + Watch ring closed!"
+                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 text-sm focus:outline-none focus:ring-2 focus:ring-rosegold-400">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Duration (Minutes) — Optional (Auto-logs!)</label>
+                        <input type="number" id="workout-pic-mins" placeholder="e.g., 40"
+                            class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rosegold-400">
+                    </div>
+                </div>
+
+                <button id="btn-submit-photo" class="w-full py-3.5 bg-gradient-to-r from-blush-500 to-blush-600 hover:from-blush-600 hover:to-blush-700 text-white font-bold rounded-2xl shadow-lg shadow-blush-200 transition flex items-center justify-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span>Share With Bestie</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: CUSTOM INPUT (PROTEIN / WATER) -->
+    <div id="custom-modal" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-cream w-full max-w-xs rounded-3xl p-6 shadow-2xl border border-blush-200">
+            <h3 id="custom-modal-title" class="text-lg font-editorial font-bold text-stone-900 mb-1">Custom Amount</h3>
+            <p id="custom-modal-desc" class="text-xs text-mauve-500 mb-4">Enter exact value (use negative to subtract)</p>
+            <input type="number" id="custom-modal-input" placeholder="0"
+                class="w-full px-4 py-3 rounded-2xl bg-white border border-blush-200 text-center text-xl font-extrabold text-blush-700 focus:outline-none focus:ring-2 focus:ring-blush-400 mb-4">
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="closeCustomModal()" class="py-2.5 bg-blush-100 hover:bg-blush-200/70 text-blush-700 font-semibold rounded-2xl">Cancel</button>
+                <button id="btn-confirm-custom" class="py-2.5 bg-blush-500 hover:bg-blush-600 text-white font-bold rounded-2xl">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: PROFILE & ROOM SETTINGS -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-cream w-full max-w-md rounded-3xl p-6 shadow-2xl border border-blush-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-editorial font-bold text-stone-900">Your Goals & Room</h3>
+                <button onclick="closeSettingsModal()" class="p-2 bg-blush-100 rounded-full text-blush-700">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="p-3.5 bg-blush-100/80 rounded-2xl flex items-center justify-between border border-blush-200">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase text-blush-600 block">Bestie Room Code</span>
+                        <span id="settings-room-code" class="text-lg font-extrabold tracking-widest text-blush-900">------</span>
+                    </div>
+                    <button onclick="copyRoomCode()" class="px-3.5 py-2 bg-blush-500 text-white text-xs font-bold rounded-xl shadow-sm">Copy Code</button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Display Name</label>
+                    <input type="text" id="settings-name" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 font-semibold">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Protein Goal (g)</label>
+                        <input type="number" id="settings-protein" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-mauve-500 uppercase mb-1">Water Goal (oz)</label>
+                        <input type="number" id="settings-water" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-blush-200 font-semibold">
+                    </div>
+                </div>
+
+                <button id="btn-save-settings" class="w-full py-3 bg-gradient-to-r from-blush-500 to-blush-600 hover:from-blush-600 hover:to-blush-700 text-white font-bold rounded-2xl shadow-md">
+                    Save Changes
+                </button>
+
+                <div class="pt-3 border-t border-blush-200/70 text-center">
+                    <button id="btn-leave-room" class="text-xs font-semibold text-mauve-500 hover:text-blush-600 hover:underline">
+                        Switch or Leave Shared Room
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FIREBASE & APPLICATION LOGIC -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc,
+            onSnapshot, collection
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Firebase Configuration & Mandatory Path Helpers
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // App State
+        let currentUser = null;
+        let userId = null;
+        let currentRoomCode = null;
+        let selectedDate = getTodayDateStr();
+        let calendarMonthDate = new Date(); // Tracks displayed month in calendar
+        let weightUnit = 'lbs';
+        let selectedAvatar = '🌸';
+        let currentPhotoType = 'meal';
+        let compressedBase64Image = null;
+        let customModalMode = 'protein';
+        let weightChartInstance = null;
+
+        // Cached Firestore Data
+        let roomMembers = {};     // { uid: { name, avatar, proteinGoal, waterGoal, weightUnit } }
+        let dailyLogs = [];       // All daily logs for the room
+        let photoPosts = [];      // All photo check-ins for the room
+        let weightLogs = [];      // All weight check-ins for the room
+
+        // Unsubscribe handles
+        let unsubMembers = null;
+        let unsubLogs = null;
+        let unsubPhotos = null;
+        let unsubWeights = null;
+
+        const AVATARS = ['🌸', '💖', '✨', '🍓', '🧘‍♀️', '🦋', '🍑', '🎀', '🥑', '🌷', '👑', '🩰'];
+
+        // Utility: Get YYYY-MM-DD in local time
+        function getTodayDateStr() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - (offset * 60 * 1000));
+            return local.toISOString().split('T')[0];
+        }
+
+        function formatDateDisplay(dateStr) {
+            const today = getTodayDateStr();
+            if (dateStr === today) return 'Today';
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+        }
+
+        // Toast Notification Helper (Never use alert())
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgColors = {
+                info: 'bg-mauve-700 text-white',
+                success: 'bg-blush-600 text-white',
+                error: 'bg-rose-700 text-white'
+            };
+            toast.className = `${bgColors[type] || bgColors.info} px-4 py-3 rounded-2xl shadow-lg text-sm font-semibold flex items-center justify-between transition-all duration-300 transform translate-y-0 opacity-100`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+
+        // Render Avatar Picker on Setup Screen
+        function initAvatarPicker() {
+            const picker = document.getElementById('avatar-picker');
+            picker.innerHTML = AVATARS.map(emoji => `
+                <button type="button" onclick="selectSetupAvatar('${emoji}')"
+                    class="avatar-btn p-2.5 text-xl rounded-2xl border ${emoji === selectedAvatar ? 'border-blush-500 bg-blush-100 scale-105 shadow-sm' : 'bg-white border-blush-200/70 hover:bg-blush-50'} transition">
+                    ${emoji}
+                </button>
+            `).join('');
+        }
+
+        window.selectSetupAvatar = function(emoji) {
+            selectedAvatar = emoji;
+            initAvatarPicker();
+        };
+
+        // Authenticate First (RULE 3)
+        async function initAuthAndApp() {
+            initAvatarPicker();
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                userId = currentUser.uid;
+
+                // Check if user already has a saved room membership in their private user profile
+                const userProfileRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'main');
+                const userSnap = await getDoc(userProfileRef);
+
+                document.getElementById('loading-screen').classList.add('hidden');
+
+                if (userSnap.exists() && userSnap.data().roomCode) {
+                    const data = userSnap.data();
+                    currentRoomCode = data.roomCode;
+                    enterRoom(currentRoomCode);
+                } else {
+                    document.getElementById('setup-view').classList.remove('hidden');
+                }
+            } catch (err) {
+                console.error("Auth initialization error:", err);
+                document.getElementById('loading-screen').innerHTML = `
+                    <p class="text-blush-700 font-bold">Connection Error</p>
+                    <p class="text-xs text-mauve-500 mt-1">${err.message}</p>
+                `;
+            }
+        }
+
+        // Generate 6-Character Room Code
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        // Create Shared Room
+        document.getElementById('btn-create-room').addEventListener('click', async () => {
+            if (!currentUser) return;
+            const name = document.getElementById('setup-name').value.trim();
+            const proteinGoal = parseInt(document.getElementById('setup-protein-goal').value) || 130;
+            const waterGoal = parseInt(document.getElementById('setup-water-goal').value) || 80;
+
+            if (!name) {
+                showToast('Please enter your name first! ✨', 'error');
+                return;
+            }
+
+            const newCode = generateRoomCode();
+            await joinOrCreateRoomFlow(newCode, name, selectedAvatar, proteinGoal, waterGoal, true);
+        });
+
+        // Join Existing Shared Room
+        document.getElementById('btn-join-room').addEventListener('click', async () => {
+            if (!currentUser) return;
+            const name = document.getElementById('setup-name').value.trim();
+            const code = document.getElementById('setup-room-code').value.trim().toUpperCase();
+            const proteinGoal = parseInt(document.getElementById('setup-protein-goal').value) || 130;
+            const waterGoal = parseInt(document.getElementById('setup-water-goal').value) || 80;
+
+            if (!name) {
+                showToast('Please enter your name first! ✨', 'error');
+                return;
+            }
+            if (code.length < 4) {
+                showToast('Enter the room code from your bestie!', 'error');
+                return;
+            }
+
+            await joinOrCreateRoomFlow(code, name, selectedAvatar, proteinGoal, waterGoal, false);
+        });
+
+        async function joinOrCreateRoomFlow(roomCode, name, avatar, proteinGoal, waterGoal, isCreating) {
+            try {
+                // Save member info in public room collection (RULE 1 Path)
+                const memberDocRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_members`, userId);
+                await setDoc(memberDocRef, {
+                    uid: userId,
+                    name,
+                    avatar,
+                    proteinGoal,
+                    waterGoal,
+                    weightUnit: 'lbs',
+                    joinedAt: Date.now()
+                }, { merge: true });
+
+                // Save room pointer in private user profile (RULE 1 Path)
+                const userProfileRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'main');
+                await setDoc(userProfileRef, {
+                    roomCode,
+                    name,
+                    avatar,
+                    proteinGoal,
+                    waterGoal
+                }, { merge: true });
+
+                currentRoomCode = roomCode;
+                document.getElementById('setup-view').classList.add('hidden');
+                showToast(isCreating ? `Room ${roomCode} created! Share code with your bestie 💖` : `Joined bestie room ${roomCode}! ✨`, 'success');
+                enterRoom(roomCode);
+            } catch (err) {
+                console.error("Room join error:", err);
+                showToast('Could not connect to room. Try again.', 'error');
+            }
+        }
+
+        // Enter Room & Attach Real-Time Listeners (RULE 1 & RULE 2 Compliant)
+        function enterRoom(roomCode) {
+            document.getElementById('app-view').classList.remove('hidden');
+            document.getElementById('header-room-code').textContent = roomCode;
+            document.getElementById('settings-room-code').textContent = roomCode;
+            updateDateUI();
+
+            // Clean up old listeners if switching rooms
+            if (unsubMembers) unsubMembers();
+            if (unsubLogs) unsubLogs();
+            if (unsubPhotos) unsubPhotos();
+            if (unsubWeights) unsubWeights();
+
+            // 1. Listen to Room Members
+            const membersCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_members`);
+            unsubMembers = onSnapshot(membersCol, (snapshot) => {
+                roomMembers = {};
+                snapshot.forEach(docSnap => {
+                    roomMembers[docSnap.id] = docSnap.data();
+                });
+
+                if (roomMembers[userId]) {
+                    const me = roomMembers[userId];
+                    weightUnit = me.weightUnit || 'lbs';
+                    updateWeightUnitUI();
+                    document.getElementById('my-protein-goal-display').textContent = me.proteinGoal || 130;
+                    document.getElementById('my-water-goal-display').textContent = me.waterGoal || 80;
+                }
+
+                updatePartnerHeaderStatus();
+                renderDashboard();
+                renderCalendar();
+                renderWeightChart();
+            }, (err) => console.error("Members listener error:", err));
+
+            // 2. Listen to Daily Logs
+            const logsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_daily`);
+            unsubLogs = onSnapshot(logsCol, (snapshot) => {
+                dailyLogs = [];
+                snapshot.forEach(docSnap => {
+                    dailyLogs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                renderDashboard();
+                renderCalendar();
+            }, (err) => console.error("Logs listener error:", err));
+
+            // 3. Listen to Photo Check-Ins
+            const photosCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_photos`);
+            unsubPhotos = onSnapshot(photosCol, (snapshot) => {
+                photoPosts = [];
+                snapshot.forEach(docSnap => {
+                    photoPosts.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                photoPosts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                renderPhotoFeed();
+                renderCalendar();
+            }, (err) => console.error("Photos listener error:", err));
+
+            // 4. Listen to Weekly Weight Logs
+            const weightsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${roomCode}_weights`);
+            unsubWeights = onSnapshot(weightsCol, (snapshot) => {
+                weightLogs = [];
+                snapshot.forEach(docSnap => {
+                    weightLogs.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                weightLogs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+                renderWeightHistory();
+                renderWeightChart();
+                renderCalendar();
+            }, (err) => console.error("Weights listener error:", err));
+        }
+
+        function updatePartnerHeaderStatus() {
+            const memberList = Object.values(roomMembers);
+            const partners = memberList.filter(m => m.uid !== userId);
+            const statusEl = document.getElementById('header-partner-status');
+            if (partners.length > 0) {
+                const names = partners.map(p => `${p.avatar} ${p.name}`).join(', ');
+                statusEl.innerHTML = `Glow Bestie: <strong class="text-blush-700">${names}</strong>`;
+            } else {
+                statusEl.textContent = 'Tap code above to invite your bestie 💕';
+            }
+        }
+
+        // Get or Default Daily Log for a User & Date
+        function getDailyRecord(uid, dateStr) {
+            return dailyLogs.find(l => l.uid === uid && l.date === dateStr) || {
+                uid,
+                date: dateStr,
+                protein: 0,
+                water: 0,
+                workoutMinutes: 0,
+                workoutNotes: ''
+            };
+        }
+
+        // Render Today's Dashboard & Bestie Pulse
+        function renderDashboard() {
+            if (!userId) return;
+            const me = roomMembers[userId] || { name: 'You', avatar: '🌸', proteinGoal: 130, waterGoal: 80 };
+            const myLog = getDailyRecord(userId, selectedDate);
+
+            // Update My Protein UI
+            const pGoal = me.proteinGoal || 130;
+            const pPct = Math.min(100, Math.round((myLog.protein / pGoal) * 100));
+            document.getElementById('my-protein-current').textContent = myLog.protein;
+            document.getElementById('my-protein-bar').style.width = `${pPct}%`;
+
+            // Update My Water UI
+            const wGoal = me.waterGoal || 80;
+            const wPct = Math.min(100, Math.round((myLog.water / wGoal) * 100));
+            document.getElementById('my-water-current').textContent = myLog.water;
+            document.getElementById('my-water-bar').style.width = `${wPct}%`;
+
+            // Update My Workout UI
+            const mins = myLog.workoutMinutes || 0;
+            const badge = document.getElementById('workout-goal-badge');
+            if (mins >= 30) {
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 flex items-center gap-1.5';
+                badge.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>${mins}m • 30m Goal Met!</span>`;
+            } else {
+                badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-blush-100 text-blush-700 flex items-center gap-1.5';
+                badge.innerHTML = `<i data-lucide="clock" class="w-3.5 h-3.5"></i><span>${mins} / 30 min</span>`;
+            }
+
+            // Populate inputs only if not actively focused
+            const minInput = document.getElementById('workout-minutes-input');
+            const notesInput = document.getElementById('workout-notes-input');
+            if (document.activeElement !== minInput) minInput.value = mins > 0 ? mins : '';
+            if (document.activeElement !== notesInput) notesInput.value = myLog.workoutNotes || '';
+
+            // Render Partner Scoreboard Cards
+            const scoreboard = document.getElementById('partner-scoreboard');
+            const members = Object.values(roomMembers);
+            members.sort((a, b) => (a.uid === userId ? -1 : 1));
+
+            if (members.length === 0) {
+                scoreboard.innerHTML = `<p class="text-xs text-mauve-500">Loading bestie pulse...</p>`;
+            } else {
+                scoreboard.innerHTML = members.map(member => {
+                    const log = getDailyRecord(member.uid, selectedDate);
+                    const mPGoal = member.proteinGoal || 130;
+                    const mWGoal = member.waterGoal || 80;
+                    const pDone = log.protein >= mPGoal;
+                    const wDone = log.water >= mWGoal;
+                    const wkDone = (log.workoutMinutes || 0) >= 30;
+                    const isMe = member.uid === userId;
+
+                    return `
+                        <div class="p-3.5 rounded-2xl border ${isMe ? 'bg-blush-100/60 border-blush-300/70' : 'bg-rosegold-100/50 border-rosegold-200/80'}">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xl">${member.avatar || '🌸'}</span>
+                                    <div>
+                                        <span class="font-bold text-sm text-stone-900">${member.name}</span>
+                                        ${isMe ? '<span class="ml-1 text-[10px] font-bold uppercase px-1.5 py-0.5 bg-blush-200 text-blush-700 rounded-full">You</span>' : ''}
+                                    </div>
+                                </div>
+                                <span class="text-xs font-bold ${wkDone ? 'text-emerald-600' : 'text-mauve-500'}">
+                                    ${wkDone ? '✨ 30m+ Done' : `⏱ ${log.workoutMinutes || 0}m`}
+                                </span>
+                            </div>
+
+                            <div class="space-y-2 text-xs">
+                                <div>
+                                    <div class="flex justify-between font-semibold mb-0.5">
+                                        <span class="text-stone-600">Protein</span>
+                                        <span class="${pDone ? 'text-emerald-600 font-bold' : 'text-stone-700'}">${log.protein} / ${mPGoal}g</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-white/90 rounded-full overflow-hidden">
+                                        <div class="h-full bg-blush-500 rounded-full" style="width: ${Math.min(100, (log.protein / mPGoal) * 100)}%"></div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <div class="flex justify-between font-semibold mb-0.5">
+                                        <span class="text-stone-600">Water</span>
+                                        <span class="${wDone ? 'text-emerald-600 font-bold' : 'text-stone-700'}">${log.water} / ${mWGoal}oz</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-white/90 rounded-full overflow-hidden">
+                                        <div class="h-full bg-rosegold-500 rounded-full" style="width: ${Math.min(100, (log.water / mWGoal) * 100)}%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        // Update Daily Log Helper
+        async function updateMyDailyLog(updates) {
+            if (!currentUser || !currentRoomCode) return;
+            const docId = `${userId}_${selectedDate}`;
+            const logRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_daily`, docId);
+            const existing = getDailyRecord(userId, selectedDate);
+
+            const payload = {
+                uid: userId,
+                date: selectedDate,
+                protein: Math.max(0, updates.protein !== undefined ? updates.protein : existing.protein),
+                water: Math.max(0, updates.water !== undefined ? updates.water : existing.water),
+                workoutMinutes: Math.max(0, updates.workoutMinutes !== undefined ? updates.workoutMinutes : (existing.workoutMinutes || 0)),
+                workoutNotes: updates.workoutNotes !== undefined ? updates.workoutNotes : (existing.workoutNotes || ''),
+                updatedAt: Date.now()
+            };
+
+            await setDoc(logRef, payload, { merge: true });
+        }
+
+        // Global Quick-Add Functions
+        window.addProtein = async function(grams) {
+            const existing = getDailyRecord(userId, selectedDate);
+            await updateMyDailyLog({ protein: existing.protein + grams });
+            showToast(`${grams > 0 ? '+' : ''}${grams}g protein logged! 💖`, 'success');
+        };
+
+        window.addWater = async function(oz) {
+            const existing = getDailyRecord(userId, selectedDate);
+            await updateMyDailyLog({ water: existing.water + oz });
+            showToast(`${oz > 0 ? '+' : ''}${oz} oz water logged! ✨`, 'success');
+        };
+
+        window.quickWorkout = async function(mins) {
+            const notes = document.getElementById('workout-notes-input').value.trim();
+            await updateMyDailyLog({ workoutMinutes: mins, workoutNotes: notes || `${mins} min movement` });
+            showToast(`Logged ${mins} min movement! 🎀`, 'success');
+        };
+
+        document.getElementById('btn-save-workout').addEventListener('click', async () => {
+            const mins = parseInt(document.getElementById('workout-minutes-input').value) || 0;
+            const notes = document.getElementById('workout-notes-input').value.trim();
+            await updateMyDailyLog({ workoutMinutes: mins, workoutNotes: notes });
+            showToast('Workout saved! ✨', 'success');
+        });
+
+        // Custom Modal Handlers
+        window.openCustomModal = function(mode) {
+            customModalMode = mode;
+            document.getElementById('custom-modal-title').textContent = mode === 'protein' ? 'Custom Protein (g)' : 'Custom Water (oz)';
+            document.getElementById('custom-modal-input').value = '';
+            document.getElementById('custom-modal').classList.remove('hidden');
+            document.getElementById('custom-modal-input').focus();
+        };
+
+        window.closeCustomModal = function() {
+            document.getElementById('custom-modal').classList.add('hidden');
+        };
+
+        document.getElementById('btn-confirm-custom').addEventListener('click', async () => {
+            const val = parseInt(document.getElementById('custom-modal-input').value);
+            if (!isNaN(val) && val !== 0) {
+                if (customModalMode === 'protein') await addProtein(val);
+                else await addWater(val);
+            }
+            closeCustomModal();
+        });
+
+        // MONTHLY PROGRESS CALENDAR VIEW
+        function isPeriodWeekDate(dateStr) {
+            // Checks if any weight entry marked as periodWeek falls within +/- 3 days of dateStr
+            const targetTime = new Date(dateStr + 'T12:00:00').getTime();
+            const threeDaysMs = 3.5 * 24 * 60 * 60 * 1000;
+            return weightLogs.some(w => {
+                if (!w.isPeriodWeek) return false;
+                const wTime = new Date(w.date + 'T12:00:00').getTime();
+                return Math.abs(targetTime - wTime) <= threeDaysMs;
+            });
+        }
+
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            const titleEl = document.getElementById('calendar-month-title');
+            if (!grid || !titleEl) return;
+
+            const year = calendarMonthDate.getFullYear();
+            const month = calendarMonthDate.getMonth();
+            titleEl.textContent = calendarMonthDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const todayStr = getTodayDateStr();
+            const me = roomMembers[userId] || { proteinGoal: 130, waterGoal: 80 };
+
+            let cellsHtml = '';
+            for (let i = 0; i < firstDayIndex; i++) {
+                cellsHtml += `<div class="h-14 rounded-2xl bg-blush-50/40"></div>`;
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const mStr = String(month + 1).padStart(2, '0');
+                const dStr = String(day).padStart(2, '0');
+                const dateStr = `${year}-${mStr}-${dStr}`;
+
+                const myLog = getDailyRecord(userId, dateStr);
+                const hasPhoto = photoPosts.some(p => p.date === dateStr);
+                const pHit = myLog.protein >= (me.proteinGoal || 130);
+                const wHit = myLog.water >= (me.waterGoal || 80);
+                const wkHit = (myLog.workoutMinutes || 0) >= 30;
+                const isPeriod = isPeriodWeekDate(dateStr);
+                const isSelected = dateStr === selectedDate;
+                const isToday = dateStr === todayStr;
+
+                let bgClass = 'bg-white border-blush-200/60 hover:border-blush-400';
+                if (isPeriod) bgClass = 'bg-purple-50/90 border-purple-200 hover:border-purple-400';
+                if (isSelected) bgClass = 'bg-blush-100 border-blush-500 ring-2 ring-blush-400/50';
+
+                cellsHtml += `
+                    <button onclick="selectCalendarDate('${dateStr}')"
+                        class="h-14 rounded-2xl border p-1.5 flex flex-col items-center justify-between transition relative ${bgClass}">
+                        <div class="flex items-center gap-0.5">
+                            <span class="text-xs font-bold ${isToday ? 'bg-blush-500 text-white w-5 h-5 rounded-full flex items-center justify-center' : 'text-stone-800'}">
+                                ${day}
+                            </span>
+                            ${isPeriod ? '<span class="text-[9px]" title="Period Week">🌸</span>' : ''}
+                        </div>
+
+                        <!-- Goal Dots -->
+                        <div class="flex items-center gap-1 h-2">
+                            ${pHit ? '<span class="w-1.5 h-1.5 rounded-full bg-blush-500" title="Protein Goal Met"></span>' : ''}
+                            ${wHit ? '<span class="w-1.5 h-1.5 rounded-full bg-rosegold-500" title="Water Goal Met"></span>' : ''}
+                            ${wkHit ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500" title="30m+ Workout Met"></span>' : ''}
+                            ${hasPhoto ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-400" title="Photo Logged"></span>' : ''}
+                        </div>
+                    </button>
+                `;
+            }
+
+            grid.innerHTML = cellsHtml;
+            renderCalendarDaySummary();
+        }
+
+        window.selectCalendarDate = function(dateStr) {
+            selectedDate = dateStr;
+            updateDateUI();
+            renderCalendar();
+            renderDashboard();
+            renderPhotoFeed();
+        };
+
+        function renderCalendarDaySummary() {
+            const box = document.getElementById('calendar-day-summary');
+            if (!box) return;
+
+            const members = Object.values(roomMembers);
+            members.sort((a, b) => (a.uid === userId ? -1 : 1));
+            const dayPhotos = photoPosts.filter(p => p.date === selectedDate);
+            const isPeriod = isPeriodWeekDate(selectedDate);
+
+            box.innerHTML = `
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h3 class="font-editorial font-bold text-lg text-stone-900">${formatDateDisplay(selectedDate)} Summary</h3>
+                        <p class="text-xs text-mauve-500">${selectedDate} ${isPeriod ? '• 🌸 Period Week Window' : ''}</p>
+                    </div>
+                    <button onclick="switchTab('checkin')" class="px-3 py-1.5 bg-blush-500 text-white text-xs font-bold rounded-xl shadow-sm">
+                        Edit Day
+                    </button>
+                </div>
+
+                <div class="space-y-2.5">
+                    ${members.map(m => {
+                        const log = getDailyRecord(m.uid, selectedDate);
+                        const pGoal = m.proteinGoal || 130;
+                        const wGoal = m.waterGoal || 80;
+                        return `
+                            <div class="p-3 rounded-2xl bg-blush-50/80 border border-blush-200/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-2 font-bold text-stone-900">
+                                    <span class="text-base">${m.avatar || '🌸'}</span>
+                                    <span>${m.name}</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 font-semibold">
+                                    <span class="px-2 py-0.5 rounded-lg bg-white text-blush-700 border border-blush-200">🥩 ${log.protein}/${pGoal}g</span>
+                                    <span class="px-2 py-0.5 rounded-lg bg-white text-rosegold-600 border border-rosegold-200">💧 ${log.water}/${wGoal}oz</span>
+                                    <span class="px-2 py-0.5 rounded-lg bg-white ${(log.workoutMinutes || 0) >= 30 ? 'text-emerald-700 border-emerald-200' : 'text-stone-600 border-stone-200'} border">
+                                        ✨ ${log.workoutMinutes || 0}m
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+
+                ${dayPhotos.length > 0 ? `
+                    <div class="mt-3 pt-3 border-t border-blush-100 flex items-center justify-between">
+                        <span class="text-xs font-semibold text-mauve-700">📸 ${dayPhotos.length} check-in photo(s) posted this day</span>
+                        <button onclick="switchTab('feed')" class="text-xs font-bold text-blush-600 hover:underline">View Photos →</button>
+                    </div>
+                ` : ''}
+            `;
+        }
+
+        document.getElementById('btn-cal-prev').addEventListener('click', () => {
+            calendarMonthDate.setMonth(calendarMonthDate.getMonth() - 1);
+            renderCalendar();
+        });
+        document.getElementById('btn-cal-next').addEventListener('click', () => {
+            calendarMonthDate.setMonth(calendarMonthDate.getMonth() + 1);
+            renderCalendar();
+        });
+
+        // PHOTO UPLOAD & COMPRESSION LOGIC
+        window.openPhotoModal = function(type) {
+            currentPhotoType = type;
+            compressedBase64Image = null;
+            document.getElementById('photo-file-input').value = '';
+            document.getElementById('photo-preview').classList.add('hidden');
+            document.getElementById('photo-dropzone').classList.remove('hidden');
+
+            if (type === 'meal') {
+                document.getElementById('photo-modal-title').textContent = 'Snap Meal Check-In';
+                document.getElementById('meal-fields').classList.remove('hidden');
+                document.getElementById('workout-fields').classList.add('hidden');
+                document.getElementById('meal-caption').value = '';
+                document.getElementById('meal-protein-est').value = '';
+            } else {
+                document.getElementById('photo-modal-title').textContent = 'Workout Summary Pic';
+                document.getElementById('meal-fields').classList.add('hidden');
+                document.getElementById('workout-fields').classList.remove('hidden');
+                document.getElementById('workout-pic-caption').value = '';
+                document.getElementById('workout-pic-mins').value = '';
+            }
+            document.getElementById('photo-modal').classList.remove('hidden');
+        };
+
+        window.closePhotoModal = function() {
+            document.getElementById('photo-modal').classList.add('hidden');
+        };
+
+        window.handleImageSelect = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const MAX_DIM = 800;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height && width > MAX_DIM) {
+                        height *= MAX_DIM / width;
+                        width = MAX_DIM;
+                    } else if (height > MAX_DIM) {
+                        width *= MAX_DIM / height;
+                        height = MAX_DIM;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    compressedBase64Image = canvas.toDataURL('image/jpeg', 0.65);
+
+                    const preview = document.getElementById('photo-preview');
+                    preview.src = compressedBase64Image;
+                    preview.classList.remove('hidden');
+                    document.getElementById('photo-dropzone').classList.add('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        document.getElementById('btn-submit-photo').addEventListener('click', async () => {
+            if (!currentUser || !currentRoomCode) return;
+            if (!compressedBase64Image) {
+                showToast('Please snap or choose a photo first! 📸', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btn-submit-photo');
+            btn.disabled = true;
+            btn.innerHTML = `<span>Sharing...</span>`;
+
+            try {
+                const me = roomMembers[userId] || { name: 'Bestie', avatar: '🌸' };
+                let caption = '';
+                let metaValue = null;
+
+                if (currentPhotoType === 'meal') {
+                    caption = document.getElementById('meal-caption').value.trim() || 'Nourishing Meal Check-In';
+                    const pEst = parseInt(document.getElementById('meal-protein-est').value);
+                    if (!isNaN(pEst) && pEst > 0) {
+                        metaValue = `${pEst}g protein`;
+                        await addProtein(pEst);
+                    }
+                } else {
+                    caption = document.getElementById('workout-pic-caption').value.trim() || 'Movement Summary Check-In';
+                    const wMins = parseInt(document.getElementById('workout-pic-mins').value);
+                    if (!isNaN(wMins) && wMins > 0) {
+                        metaValue = `${wMins} mins`;
+                        const existing = getDailyRecord(userId, selectedDate);
+                        await updateMyDailyLog({
+                            workoutMinutes: Math.max(existing.workoutMinutes || 0, wMins),
+                            workoutNotes: caption
+                        });
+                    }
+                }
+
+                const photosCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_photos`);
+                await addDoc(photosCol, {
+                    uid: userId,
+                    authorName: me.name,
+                    authorAvatar: me.avatar,
+                    date: selectedDate,
+                    type: currentPhotoType,
+                    caption,
+                    metaValue,
+                    imageData: compressedBase64Image,
+                    reactions: {},
+                    createdAt: Date.now()
+                });
+
+                closePhotoModal();
+                showToast('Photo shared with your bestie! 💖', 'success');
+                switchTab('feed');
+            } catch (err) {
+                console.error("Photo upload error:", err);
+                showToast('Failed to post photo. Try a smaller image.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i><span>Share With Bestie</span>`;
+                lucide.createIcons();
+            }
+        });
+
+        // Render Shared Photo Feed
+        function renderPhotoFeed() {
+            const container = document.getElementById('photo-feed-list');
+            document.getElementById('feed-date-subtitle').textContent = formatDateDisplay(selectedDate);
+
+            const dayPhotos = photoPosts.filter(p => p.date === selectedDate);
+
+            const badge = document.getElementById('feed-badge');
+            if (dayPhotos.length > 0) badge.classList.remove('hidden');
+            else badge.classList.add('hidden');
+
+            if (dayPhotos.length === 0) {
+                container.innerHTML = `
+                    <div class="glass-card rounded-3xl p-8 text-center">
+                        <div class="w-12 h-12 bg-blush-100 text-blush-500 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="camera" class="w-6 h-6"></i>
+                        </div>
+                        <p class="font-bold text-stone-800">No photos posted for ${formatDateDisplay(selectedDate)}</p>
+                        <p class="text-xs text-mauve-500 mt-1">Snap your meal or workout summary to hype each other up!</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = dayPhotos.map(post => {
+                const isMeal = post.type === 'meal';
+                const timeStr = new Date(post.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const reactions = post.reactions || {};
+                const reactionEmojis = ['💖', '🔥', '👑', '🥗', '✨'];
+
+                return `
+                    <article class="glass-card rounded-3xl overflow-hidden">
+                        <div class="p-4 flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-2xl">${post.authorAvatar || '🌸'}</span>
+                                <div>
+                                    <p class="font-bold text-sm text-stone-900">${post.authorName}</p>
+                                    <p class="text-[11px] text-mauve-500">${timeStr}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isMeal ? 'bg-blush-100 text-blush-700' : 'bg-rosegold-100 text-rosegold-600'}">
+                                    ${isMeal ? '🍓 Meal' : '🎀 Workout'}
+                                </span>
+                                ${post.uid === userId ? `
+                                    <button onclick="deletePhotoPost('${post.id}')" class="p-1.5 text-mauve-400 hover:text-blush-600 rounded-lg" title="Delete post">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <img src="${post.imageData}" alt="${post.caption}" class="w-full max-h-96 object-cover bg-blush-50">
+
+                        <div class="p-4">
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <p class="text-sm font-medium text-stone-800">${post.caption}</p>
+                                ${post.metaValue ? `<span class="shrink-0 px-2.5 py-0.5 bg-blush-100 text-blush-700 font-bold text-xs rounded-full">${post.metaValue}</span>` : ''}
+                            </div>
+
+                            <!-- Cheer / Reaction Bar -->
+                            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-blush-100">
+                                ${reactionEmojis.map(emoji => {
+                                    const usersReacted = reactions[emoji] || [];
+                                    const iReacted = usersReacted.includes(userId);
+                                    return `
+                                        <button onclick="toggleReaction('${post.id}', '${emoji}')"
+                                            class="px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 transition ${iReacted ? 'bg-blush-500 text-white shadow-sm' : 'bg-blush-50 hover:bg-blush-100 text-stone-700 border border-blush-200/60'}">
+                                            <span>${emoji}</span>
+                                            <span>${usersReacted.length || ''}</span>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        window.toggleReaction = async function(postId, emoji) {
+            if (!currentUser || !currentRoomCode) return;
+            const post = photoPosts.find(p => p.id === postId);
+            if (!post) return;
+
+            const reactions = { ...(post.reactions || {}) };
+            const list = new Set(reactions[emoji] || []);
+            if (list.has(userId)) list.delete(userId);
+            else list.add(userId);
+            reactions[emoji] = Array.from(list);
+
+            const postRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_photos`, postId);
+            await updateDoc(postRef, { reactions });
+        };
+
+        window.deletePhotoPost = async function(postId) {
+            if (!currentUser || !currentRoomCode) return;
+            const postRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_photos`, postId);
+            await deleteDoc(postRef);
+            showToast('Photo removed', 'info');
+        };
+
+        // WEEKLY WEIGHT CHECK-IN + PERIOD WEEK TOGGLE & CHART
+        window.setWeightUnit = async function(unit) {
+            weightUnit = unit;
+            updateWeightUnitUI();
+            if (currentUser && currentRoomCode) {
+                const memberDocRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_members`, userId);
+                await updateDoc(memberDocRef, { weightUnit: unit });
+            }
+            renderWeightHistory();
+            renderWeightChart();
+        };
+
+        function updateWeightUnitUI() {
+            const btnLbs = document.getElementById('unit-lbs');
+            const btnKg = document.getElementById('unit-kg');
+            if (weightUnit === 'lbs') {
+                btnLbs.className = 'px-2.5 py-1 rounded-lg bg-white text-blush-700 shadow-sm transition';
+                btnKg.className = 'px-2.5 py-1 rounded-lg text-mauve-500 transition';
+            } else {
+                btnKg.className = 'px-2.5 py-1 rounded-lg bg-white text-blush-700 shadow-sm transition';
+                btnLbs.className = 'px-2.5 py-1 rounded-lg text-mauve-500 transition';
+            }
+        }
+
+        document.getElementById('btn-log-weight').addEventListener('click', async () => {
+            if (!currentUser || !currentRoomCode) return;
+            const val = parseFloat(document.getElementById('weight-input').value);
+            if (isNaN(val) || val <= 0) {
+                showToast('Please enter a valid weight! ✨', 'error');
+                return;
+            }
+
+            const isPeriodWeek = document.getElementById('period-week-toggle').checked;
+            const weightInLbs = weightUnit === 'kg' ? +(val * 2.20462).toFixed(2) : val;
+            const me = roomMembers[userId] || { name: 'You', avatar: '🌸' };
+
+            const weightsCol = collection(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_weights`);
+            await addDoc(weightsCol, {
+                uid: userId,
+                name: me.name,
+                avatar: me.avatar,
+                date: selectedDate,
+                weightLbs: weightInLbs,
+                isPeriodWeek,
+                timestamp: Date.now()
+            });
+
+            document.getElementById('weight-input').value = '';
+            document.getElementById('period-week-toggle').checked = false;
+            showToast(isPeriodWeek ? `Logged ${val} ${weightUnit} (Period Week 🌸 — grace mode active!)` : `Logged ${val} ${weightUnit}! 💖`, 'success');
+        });
+
+        function formatDisplayWeight(lbs) {
+            if (weightUnit === 'kg') return `${(lbs / 2.20462).toFixed(1)} kg`;
+            return `${lbs.toFixed(1)} lbs`;
+        }
+
+        function renderWeightHistory() {
+            const list = document.getElementById('weight-history-list');
+            if (weightLogs.length === 0) {
+                list.innerHTML = `<p class="text-xs text-mauve-500 py-4 text-center">No weekly weigh-ins logged yet.</p>`;
+                return;
+            }
+
+            const reversed = [...weightLogs].reverse();
+            list.innerHTML = reversed.map(entry => {
+                const userEntries = weightLogs.filter(w => w.uid === entry.uid);
+                const idx = userEntries.findIndex(w => w.id === entry.id);
+                let deltaHtml = '';
+                if (idx > 0) {
+                    const diffLbs = entry.weightLbs - userEntries[idx - 1].weightLbs;
+                    const diffDisplay = weightUnit === 'kg' ? (diffLbs / 2.20462).toFixed(1) : diffLbs.toFixed(1);
+                    const sign = diffLbs > 0 ? '+' : '';
+                    let color = diffLbs <= 0 ? 'text-emerald-700 bg-emerald-50' : 'text-rosegold-600 bg-rosegold-100';
+                    if (entry.isPeriodWeek && diffLbs >= 0) {
+                        color = 'text-purple-700 bg-purple-100';
+                    }
+                    deltaHtml = `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${color}">${sign}${diffDisplay} ${weightUnit}</span>`;
+                }
+
+                return `
+                    <div class="py-3.5 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-lg">${entry.avatar || '🌸'}</span>
+                                <div>
+                                    <p class="text-sm font-bold text-stone-900">${entry.name}</p>
+                                    <p class="text-xs text-mauve-500">${formatDateDisplay(entry.date)}</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                ${deltaHtml}
+                                <span class="font-extrabold text-sm text-stone-900">${formatDisplayWeight(entry.weightLbs)}</span>
+                            </div>
+                        </div>
+                        ${entry.isPeriodWeek ? `
+                            <div class="ml-8 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-purple-50 border border-purple-200/80 text-[11px] font-semibold text-purple-800">
+                                <span>🌸 Period Week — Water retention expected (0 ${weightUnit} loss is completely normal!)</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderWeightChart() {
+            const ctx = document.getElementById('weightChart');
+            if (!ctx) return;
+
+            const allDates = [...new Set(weightLogs.map(w => w.date))].sort();
+            const members = Object.values(roomMembers);
+            const palette = ['#f45b93', '#c57b6a', '#9e6b8e', '#e13675'];
+
+            const datasets = members.map((member, index) => {
+                const memberWeights = weightLogs.filter(w => w.uid === member.uid);
+                const pointRadii = [];
+                const pointColors = [];
+                const pointStyles = [];
+
+                const dataPoints = allDates.map(d => {
+                    const match = [...memberWeights].reverse().find(w => w.date === d);
+                    if (!match) {
+                        pointRadii.push(5);
+                        pointColors.push(palette[index % palette.length]);
+                        pointStyles.push('circle');
+                        return null;
+                    }
+                    if (match.isPeriodWeek) {
+                        pointRadii.push(8);
+                        pointColors.push('#9333ea'); // Distinct purple highlight for Period Week
+                        pointStyles.push('rectRot');
+                    } else {
+                        pointRadii.push(5);
+                        pointColors.push(palette[index % palette.length]);
+                        pointStyles.push('circle');
+                    }
+                    return weightUnit === 'kg' ? +(match.weightLbs / 2.20462).toFixed(1) : +match.weightLbs.toFixed(1);
+                });
+
+                return {
+                    label: `${member.avatar || ''} ${member.name}`,
+                    data: dataPoints,
+                    borderColor: palette[index % palette.length],
+                    backgroundColor: palette[index % palette.length],
+                    tension: 0.35,
+                    spanGaps: true,
+                    pointRadius: pointRadii,
+                    pointBackgroundColor: pointColors,
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointStyle: pointStyles,
+                    pointHoverRadius: 9
+                };
+            });
+
+            if (weightChartInstance) {
+                weightChartInstance.destroy();
+            }
+
+            weightChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: allDates.map(d => formatDateDisplay(d)),
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { usePointStyle: true, font: { family: '"Plus Jakarta Sans"', weight: '600' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                afterLabel: function(context) {
+                                    const dateStr = allDates[context.dataIndex];
+                                    const member = members[context.datasetIndex];
+                                    if (!member) return '';
+                                    const match = [...weightLogs].reverse().find(w => w.uid === member.uid && w.date === dateStr);
+                                    return match && match.isPeriodWeek ? '🌸 Period Week (Water retention normal)' : '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            grid: { color: '#ffe8f0' },
+                            ticks: { font: { family: '"Plus Jakarta Sans"' } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: '"Plus Jakarta Sans"' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        // NAVIGATION & DATE CONTROLS
+        window.switchTab = function(tabName) {
+            ['checkin', 'calendar', 'feed', 'weight'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tabName) {
+                    navBtn.classList.remove('text-mauve-500', 'font-medium');
+                    navBtn.classList.add('text-blush-600', 'font-bold');
+                } else {
+                    navBtn.classList.add('text-mauve-500', 'font-medium');
+                    navBtn.classList.remove('text-blush-600', 'font-bold');
+                }
+            });
+            if (tabName === 'weight') renderWeightChart();
+            if (tabName === 'calendar') renderCalendar();
+        };
+
+        function shiftDate(days) {
+            const [y, m, d] = selectedDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d + days);
+            const offset = dt.getTimezoneOffset();
+            const local = new Date(dt.getTime() - (offset * 60 * 1000));
+            selectedDate = local.toISOString().split('T')[0];
+            updateDateUI();
+            renderDashboard();
+            renderPhotoFeed();
+            renderCalendar();
+        }
+
+        function updateDateUI() {
+            const today = getTodayDateStr();
+            document.getElementById('current-date-label').textContent = formatDateDisplay(selectedDate);
+            document.getElementById('btn-today').classList.toggle('hidden', selectedDate === today);
+        }
+
+        document.getElementById('btn-prev-day').addEventListener('click', () => shiftDate(-1));
+        document.getElementById('btn-next-day').addEventListener('click', () => shiftDate(1));
+        document.getElementById('btn-today').addEventListener('click', () => {
+            selectedDate = getTodayDateStr();
+            calendarMonthDate = new Date();
+            updateDateUI();
+            renderDashboard();
+            renderPhotoFeed();
+            renderCalendar();
+        });
+
+        // Copy Room Code
+        window.copyRoomCode = function() {
+            if (!currentRoomCode) return;
+            const temp = document.createElement('input');
+            temp.value = currentRoomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`Copied bestie room code: ${currentRoomCode} 💖`, 'success');
+        };
+        document.getElementById('btn-copy-room').addEventListener('click', copyRoomCode);
+
+        // Settings Modal
+        document.getElementById('btn-open-settings').addEventListener('click', () => {
+            const me = roomMembers[userId] || {};
+            document.getElementById('settings-name').value = me.name || '';
+            document.getElementById('settings-protein').value = me.proteinGoal || 130;
+            document.getElementById('settings-water').value = me.waterGoal || 80;
+            document.getElementById('settings-modal').classList.remove('hidden');
+        });
+
+        window.closeSettingsModal = function() {
+            document.getElementById('settings-modal').classList.add('hidden');
+        };
+
+        document.getElementById('btn-save-settings').addEventListener('click', async () => {
+            if (!currentUser || !currentRoomCode) return;
+            const name = document.getElementById('settings-name').value.trim() || 'Bestie';
+            const proteinGoal = parseInt(document.getElementById('settings-protein').value) || 130;
+            const waterGoal = parseInt(document.getElementById('settings-water').value) || 80;
+
+            const memberDocRef = doc(db, 'artifacts', appId, 'public', 'data', `room_${currentRoomCode}_members`, userId);
+            await updateDoc(memberDocRef, { name, proteinGoal, waterGoal });
+
+            const userProfileRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'main');
+            await setDoc(userProfileRef, { name, proteinGoal, waterGoal }, { merge: true });
+
+            closeSettingsModal();
+            showToast('Goals & profile updated! ✨', 'success');
+        });
+
+        document.getElementById('btn-leave-room').addEventListener('click', async () => {
+            if (!currentUser) return;
+            const userProfileRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'main');
+            await setDoc(userProfileRef, { roomCode: null }, { merge: true });
+            closeSettingsModal();
+            document.getElementById('app-view').classList.add('hidden');
+            document.getElementById('setup-view').classList.remove('hidden');
+        });
+
+        // Boot App
+        initAuthAndApp();
+    </script>
+</body>
+</html>
